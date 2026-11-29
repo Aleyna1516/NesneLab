@@ -1,6 +1,6 @@
 import unittest
-from datetime import date
-from app.module_3.implementations import DailyStepGoal
+from datetime import date,time
+from app.module_3.implementations import DailyStepGoal,SleepDurationGoal
 # Günlük adım hedefinin davranışlarını kontrol eder.
 class TestDailyStepGoal(unittest.TestCase):
     # Yeni hedefin başlangıç değerlerini kontrol eder.
@@ -62,4 +62,28 @@ class TestDailyStepGoal(unittest.TestCase):
     def test_zero_target_is_rejected(self):
         with self.assertRaises(ValueError):
             DailyStepGoal("H001","Gizem",0,date(2026,11,28),0.65)
+# Uyku süresi hedefinin davranışlarını kontrol eder.
+class TestSleepDurationGoal(unittest.TestCase):
+    # Ondalıklı uyku süresinin kaydedilmesini ve yüzde hesabını kontrol eder.
+    def test_decimal_sleep_progress(self):
+        # Ondalıklı uyku süresinin kaydedlmesini ve yüzde hesabını kontrol eder.
+        uyku_hedefi=SleepDurationGoal("H003","Gizem",8,date(2026,11,29),time(23,30))
+        uyku_hedefi.update_progress(7.5)
+        self.assertEqual(uyku_hedefi.current_value,7.5)
+        self.assertEqual(uyku_hedefi.completion_percentage(),93.75)
+        self.assertEqual(uyku_hedefi.status,"active")
+    # 24 saati aşan uyku süresinin reddedildiğini ve ilerlemenin korunduğunu kontrol eder.
+    def test_sleep_over_24_hours_is_rejected(self):
+        uyku_hedefi=SleepDurationGoal("H003","Gizem",8,date(2026,11,29),time(23,30))
+        uyku_hedefi.update_progress(7.5)
+        with self.assertRaises(ValueError):
+            uyku_hedefi.update_progress(25)
+        self.assertEqual(uyku_hedefi.current_value,7.5)
+        self.assertEqual(uyku_hedefi.status,"active")
+    # Metin olarak verilen yatış saatinin reddedildiğini kontrol eder.   
+    def test_string_bedtime_is_rejected(self):
+        with self.assertRaises(TypeError):
+            SleepDurationGoal("H003","Gizem",8,date(2026,11,29),"23:30")
+            
+
 
