@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 # Tüm giyilebilir cihazların ortak soyut taban sınıfı
 class WearableDeviceBase(ABC):
     # Değiştirilememesi için tuple olarak tanımladım
-    secilebilecek_ihtimaller = ("paired", "syncing", "offline", "retired")
+    VALID_STATUSES = ("paired", "syncing", "offline", "retired")
     # Cihazın temel bilgilerini alıp doğrulayarak atar
     def __init__(self, device_id, owner_name, model, battery_level, status):
         self.device_id = device_id
@@ -16,93 +16,95 @@ class WearableDeviceBase(ABC):
         return self._device_id
     # Cihaz ID'sini doğrulayarak atar
     @device_id.setter
-    def device_id(self, yeni_id):
-        self._device_id = self.metin_dogrula(yeni_id, "device_id")
+    def device_id(self, new_id):
+        self._device_id = self.validate_text(new_id, "device_id")
     # Sahip adını döndürür
     @property
     def owner_name(self):
         return self._owner_name
     # Sahip adını doğrulayarak atar
     @owner_name.setter
-    def owner_name(self, yeni_sahip):
-        self._owner_name = self.metin_dogrula(yeni_sahip, "owner_name")
-    # Cihaz Modelini döndürür
+    def owner_name(self, new_owner):
+        self._owner_name = self.validate_text(new_owner, "owner_name")
+    # Cihaz modelini döndürür
     @property
     def model(self):
         return self._model
     # Cihaz modelini doğrulayarak atar
     @model.setter
-    def model(self, yeni_model):
-        self._model = self.metin_dogrula(yeni_model,"model")
+    def model(self, new_model):
+        self._model = self.validate_text(new_model, "model")
     # Pil seviyesini döndürür
     @property
     def battery_level(self):
         return self._battery_level
     # Pil seviyesini 0-100 aralığında doğrulayarak atar
     @battery_level.setter
-    def battery_level(self, yeni_batarya):
-        if not isinstance(yeni_batarya, int) or isinstance(yeni_batarya, bool):
+    def battery_level(self, new_level):
+        if not isinstance(new_level, int) or isinstance(new_level, bool):
             raise TypeError("Pil seviyesi tam sayı olmalı")
-        if not 0 <= yeni_batarya <= 100:
+        if not 0 <= new_level <= 100:
             raise ValueError("Pil seviyesi 0 ile 100 arasında olmalı")
-        self._battery_level = yeni_batarya
+        self._battery_level = new_level
     # Cihaz durumunu döndürür
     @property
     def status(self):
         return self._status
     # Durumu geçerli değerlerle sınırlayarak atar
     @status.setter
-    def status(self, yeni_statu):
-        if not isinstance(yeni_statu, str):
+    def status(self, new_status):
+        if hasattr(self, "_status") and self._status == "retired":
+            raise ValueError("Kullanımdan kaldırılmış cihazın durumu değiştirilemez")
+        if not isinstance(new_status, str):
             raise TypeError("Durum metin olmalı")
-        if yeni_statu not in self.secilebilecek_ihtimaller:
-            raise ValueError(f"Geçersiz durum: {yeni_statu} Geçerli durumlar: {self.secilebilecek_ihtimaller}")
-        self._status = yeni_statu
+        if new_status not in self.VALID_STATUSES:
+            raise ValueError(f"Geçersiz durum: {new_status} Geçerli durumlar: {self.VALID_STATUSES}")
+        self._status = new_status
     # Cihazın tek satırlık özetini döndürür
     @abstractmethod
-    def bilgi(self):
+    def get_info(self):
         pass
     # Pil seviyesine göre tahmini kullanım süresini saat olarak döndürür
     @abstractmethod
-    def tahmini_kullanim_saati(self):
+    def estimated_usage_hours(self):
         pass
     # Pil seviyesi eşiğin altındaysa True döndürür
-    def pil_dusuk_mu(self,esik=20):
-        if not self.gecerli_mi(esik):
+    def is_low_battery(self, threshold=20):
+        if not self.is_valid_percentage(threshold):
             raise ValueError("Eşik değeri 0 ile 100 arasında tam sayı olmalı")
-        return self.battery_level < esik
+        return self.battery_level < threshold
     # Pil seviyesini günceller
-    def pil_guncelle(self,yeni_seviye):
-        self.battery_level = yeni_seviye
+    def update_battery(self, new_level):
+        self.battery_level = new_level
     # Sözlükteki verilerden cihaz nesnesi üretir
     @classmethod
-    def sozlukten_olustur(cls, veri):
-        gerekli = ("device_id","owner_name","model","battery_level","status")
-        x = 0
-        if isinstance(veri,dict):
-            for anahtar in veri:
-                x += 1 
-                if anahtar not in gerekli:
-                    raise ValueError(f"Geçersiz alan: {anahtar}")
-            if x != len(gerekli):
+    def from_dict(cls, data):
+        required = ("device_id","owner_name","model","battery_level","status")
+        count = 0
+        if isinstance(data, dict):
+            for key in data:
+                count += 1
+                if key not in required:
+                    raise ValueError(f"Geçersiz alan: {key}")
+            if count != len(required):
                 raise ValueError("Eksik giriş yaptınız")
-            return cls(veri["device_id"],veri["owner_name"],veri["model"],veri["battery_level"],veri["status"])
+            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"])
         raise TypeError("Veri sözlük olmalı")
     # Geçerli durum değerlerini döndürür
     @classmethod
-    def gecerli_durumlar(cls):
-        return cls.secilebilecek_ihtimaller
-    # Pil değeri geçerli mi diye kontrol eder
+    def get_valid_statuses(cls):
+        return cls.VALID_STATUSES
+    # Değerin 0-100 arasında olup olmadığını kontrol eder
     @staticmethod
-    def gecerli_mi(deger):
-        if isinstance(deger, int) and not isinstance(deger, bool) and 0 <= deger <= 100 :
+    def is_valid_percentage(value):
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100:
             return True
         return False
     # Metin alanlarını tek merkezden doğrular ve boşluklarını temizler
     @staticmethod
-    def metin_dogrula(deger, alan_adi):
-        if not isinstance(deger, str):
-            raise TypeError(f"{alan_adi} metin olmalı")
-        if deger.strip() == "":
-            raise ValueError(f"{alan_adi} bos olamaz")
-        return deger.strip()
+    def validate_text(value, field_name):
+        if not isinstance(value, str):
+            raise TypeError(f"{field_name} metin olmalı")
+        if value.strip() == "":
+            raise ValueError(f"{field_name} boş olamaz")
+        return value.strip()
