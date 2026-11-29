@@ -1,6 +1,6 @@
-from datetime import date
-from .implementations import DailyStepGoal
-# Günlük adım hedefinin kullanımını gösterir.
+from datetime import date,time
+from .implementations import DailyStepGoal,SleepDurationGoal
+# Günlük adım ve uyku hedeflerinin kullanımını gösterir.
 def main():
     hedef=DailyStepGoal("H001","Gizem",8000,date(2026,11,27),0.65)
     print(hedef.get_summary())
@@ -21,5 +21,9 @@ def main():
     ikinci_hedef.resume()
     ikinci_hedef.update_progress(1000)
     print(ikinci_hedef.get_summary())
+    uyku_hedefi=SleepDurationGoal("H003","Gizem",8,date(2026,11,29),time(23,30))
+    uyku_hedefi.update_progress(7.5)
+    print(uyku_hedefi.get_summary())
+    print(uyku_hedefi.completion_percentage())
 if __name__=="__main__":
     main()
