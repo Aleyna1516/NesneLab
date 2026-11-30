@@ -18,9 +18,96 @@ class SmartWatch(WearableDeviceBase):
         if new_screen not in self.VALID_SCREENS:
             raise ValueError("Ekran türü AMOLED, LCD veya e-ink olmalı")
         self._screen_type = new_screen
-    # Saatin ekran türünü içeren özet
+    # Saatin özeti
     def get_info(self):
         return f"{type(self).__name__} {self.model} ({self.owner_name} - Pil: {self.battery_level}% - Ekran: {self.screen_type})"
     # Saat için pil x 0.5 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 0.5
+# Fitness Bilekliği
+class FitnessBand(WearableDeviceBase):
+    # WearableDeviceBase sınıfından türetilmiş bir fitness bileklik nesnesi oluşturur
+    def __init__(self, device_id, owner_name, model, battery_level, status, water_resistant):
+        super().__init__(device_id, owner_name, model, battery_level, status)
+        self.water_resistant = water_resistant
+    # Su geçirmezlik bilgisini döndürür
+    @property
+    def water_resistant(self):
+        return self._water_resistant
+    # Su geçirmezliği bool olarak doğrulayıp atar
+    @water_resistant.setter
+    def water_resistant(self, new_value):
+        if not isinstance(new_value, bool):
+            raise TypeError("Su geçirmezlik değeri bool olmalı")
+        self._water_resistant = new_value
+    # Bilekliğin özeti
+    def get_info(self):
+        if self.water_resistant:
+            water_info = "Su geçirmez"
+        else:
+            water_info = "Su geçirmez değil"
+        return f"{type(self).__name__} {self.model} ({self.owner_name} - Pil: {self.battery_level}% - {water_info})"
+    # Bileklik için pil x 1.0 saat hesaplar
+    def estimated_usage_hours(self):
+        return self.battery_level * 1.0
+# Akıllı yüzük
+class SmartRing(WearableDeviceBase):
+    # WearableDeviceBase sınıfından türetilmiş bir akıllı yüzük nesnesi oluşturur
+    def __init__(self, device_id, owner_name, model, battery_level, status, ring_size):
+        super().__init__(device_id, owner_name, model, battery_level, status)
+        self.ring_size = ring_size
+    # Yüzük boyutunu döndürür
+    @property
+    def ring_size(self):
+        return self._ring_size
+    # Yüzük boyutunu 5-15 aralığında doğrulayıp atar
+    @ring_size.setter
+    def ring_size(self, new_size):
+        if not isinstance(new_size, int) or isinstance(new_size, bool):
+            raise TypeError("Yüzük boyutu tam sayı olmalı")
+        if not 5 <= new_size <= 15:
+            raise ValueError("Yüzük ölçüsü 5 ile 15 arasında olmalı")
+        self._ring_size = new_size
+    # Yüzüğün özeti
+    def get_info(self):
+        return f"{type(self).__name__} {self.model} ({self.owner_name} - Pil: {self.battery_level}% - Yüzük boyutu: {self.ring_size} )"
+    # Yüzük için pil x 1.5 saat hesaplar
+    def estimated_usage_hours(self):
+        return self.battery_level * 1.5
+# Cihazlarla ilgili iş kurallarını yöneten servis sınıfı
+class DeviceService:
+    # Servisi bir repository nesnesi ile başlatır
+    def __init__(self, repository):
+        self.repository = repository
+    # Cihazı eşleşmiş duruma getirerek depoya ekler
+    def pair_device(self, device):
+        if not isinstance(device, WearableDeviceBase):
+            raise TypeError("Geçersiz cihaz nesnesi")
+        device.status = "paired"
+        self.repository.add(device)
+        return device
+    # Id'si verilen cihazın durumunu günceller
+    def update_status(self, device_id, new_status):
+        device = self.repository.get_by_id(device_id)
+        device.status = new_status
+        return device
+    # Id'si verilen cihazın pil seviyesini günceller
+    def update_battery(self, device_id, new_level):
+        device = self.repository.get_by_id(device_id)
+        device.update_battery(new_level)
+        return device
+    # Belirtilen kulllanıcıya ait cihazları döndürür
+    def get_devices_by_owner(self, owner_name):
+        return self.repository.filter_by_owner(owner_name)
+    # Pil seviyesi eşik değerinin altındaki cihazları döndürür
+    def get_low_battery_devices(self, threshold=20):
+        low_devices = []
+        for device in self.repository.get_all():
+            if device.is_low_battery(threshold):
+                low_devices.append(device)
+        return low_devices
+    # ID'si verilen cihazı kullanımdan kaldırır
+    def remove_device(self, device_id):
+        device = self.repository.get_by_id(device_id)
+        device.status = "retired"
+        return device
