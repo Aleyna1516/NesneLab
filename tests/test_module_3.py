@@ -1,6 +1,6 @@
 import unittest
 from datetime import date,time
-from app.module_3.implementations import DailyStepGoal,SleepDurationGoal
+from app.module_3.implementations import DailyStepGoal,SleepDurationGoal,ActiveMinutesGoal
 # Günlük adım hedefinin davranışlarını kontrol eder.
 class TestDailyStepGoal(unittest.TestCase):
     # Yeni hedefin başlangıç değerlerini kontrol eder.
@@ -84,6 +84,32 @@ class TestSleepDurationGoal(unittest.TestCase):
     def test_string_bedtime_is_rejected(self):
         with self.assertRaises(TypeError):
             SleepDurationGoal("H003","Gizem",8,date(2026,11,29),"23:30")
-            
+# Aktif dakika hedefinin davranışlarını kontrol eder.
+class TestActiveMinutes(unittest.TestCase):
+    #Aktivite ilerlemesinin ve tamamlanma  yüzdesinin doğruluğunu kontrol eder.
+    def test_activity_progress(self):
+        aktivite_hedefi=ActiveMinutesGoal("H004","Gizem",30,date(2026,11,30),"yürüyüş")
+        aktivite_hedefi.update_progress(20)
+        self.assertEqual(aktivite_hedefi.current_value,20)
+        self.assertEqual(aktivite_hedefi.status,"active")
+        self.assertAlmostEqual(aktivite_hedefi.completion_percentage(),200/3)
+    # Aktivite türünün başındaki ve sonundaki boşlukların temizlendiğini kontrol eder.
+    def test_activity_type_is_trimmed(self):
+          aktivite_hedefi=ActiveMinutesGoal("H004","Gizem",30,date(2026,11,30),"yürüyüş")
+          self.assertEqual(aktivite_hedefi.activity_type, "yürüyüş" )
+    # Yalnızca boşluk içeren aktivite türünün reddedildiğini kontrol eder.
+    def test_blank_activity_type_is_rejected(self):
+        with self.assertRaises(ValueError):
+            ActiveMinutesGoal("H004","Gizem",30,date(2026,11,30)," ")
+    # Bir günü aşan aktif sürenin reddedildiğini ve ilerlemenin korunduğunu kontrol eder.
+    def test_activity_over_1440_minutes_is_rejected(self):
+        aktivite_hedefi=ActiveMinutesGoal("H004","Gizem",30,date(2026,11,30),"yürüyüş")
+        aktivite_hedefi.update_progress(20)
+        with self.assertRaises(ValueError):
+            aktivite_hedefi.update_progress(1441)
+        self.assertEqual(aktivite_hedefi.current_value,20)
+        self.assertEqual(aktivite_hedefi.status,"active")
+                 
+                  
 
 

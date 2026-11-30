@@ -32,7 +32,6 @@ class DailyStepGoal(GoalBase):
     # Adım hedefinin özetini döndürür
     def get_summary(self):
         return f"{self.owner_name}: {self.current_value} / {self.target_value} adım"
-    
 # Kullanıcının uyku süresi hedefini temsil eder.
 class SleepDurationGoal(GoalBase):
     # Ortak hedef bilgilerini ve yatış saatini başlatır.
@@ -63,6 +62,44 @@ class SleepDurationGoal(GoalBase):
     # Uyku hedefinin özetini döndürür.
     def get_summary(self):
         return f"{self.owner_name}: {self.current_value} / {self.target_value} saat"
+#Kullanıcının aktif dakika hedefini temsil eder.
+class ActiveMinutesGoal(GoalBase):
+    # Ortak hedef bilgilerini ve aktivite türünü başlatır.
+    def __init__(self,goal_id,owner_name,target_value,start_date,activity_type):
+        super().__init__(goal_id,owner_name,target_value,start_date)
+        # Aktivite türünü temsil eder.
+        self.activity_type=activity_type
+    # Aktivite türünü döndürür.
+    @property
+    def activity_type(self):
+        return self._activity_type
+    # Aktivite türünü kontrol ederek kaydeder.
+    @activity_type.setter
+    def activity_type(self,value):
+        if  not isinstance(value,str):
+            raise TypeError("Aktivite türü metin olmalıdır.")
+        value=value.strip()
+        if not value:
+            raise ValueError("Aktivite türü boş olamaz.")
+        self._activity_type=value
+    #Güncel toplam aktif dakika ile hedefin ilerlemesini günceller.
+    def update_progress(self, value):
+        if self.status!= "active":
+            raise ValueError("Yalnızca aktif hedef güncellenebilir.")
+        if not isinstance(value,(int,float)) or isinstance(value,bool):
+            raise TypeError("Aktif süre sayı olmalıdır.")
+        if value<0 or value>1440:
+            raise ValueError("Aktif süre 0 ile 1440 dakika arasında olmalıdır. ")
+        self._current_value=value
+        if self.current_value>=self.target_value:
+            self._status="achieved"
+    # Aktif dakika hedefinin özetini döndürür.
+    def get_summary(self):
+        return f"{self.owner_name}: {self.activity_type} - {self.current_value} / {self.target_value}"
+    
+
+    
+
 
 
 
