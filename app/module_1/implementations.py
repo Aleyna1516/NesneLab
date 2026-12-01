@@ -1,4 +1,3 @@
-# app/modules/module_1/implementations.py
 from app.modules.module_1.base import WearableDeviceBase
 # Akıllı Saat
 class SmartWatch(WearableDeviceBase):
@@ -15,6 +14,8 @@ class SmartWatch(WearableDeviceBase):
     # Ekran türünü geçerli değerlerle sınırlayarak atar
     @screen_type.setter
     def screen_type(self, new_screen):
+        if not isinstance(new_screen, str):
+            raise TypeError("Ekran türü metin olmalı")
         if new_screen not in self.VALID_SCREENS:
             raise ValueError("Ekran türü AMOLED, LCD veya e-ink olmalı")
         self._screen_type = new_screen
@@ -64,13 +65,13 @@ class SmartRing(WearableDeviceBase):
     @ring_size.setter
     def ring_size(self, new_size):
         if not isinstance(new_size, int) or isinstance(new_size, bool):
-            raise TypeError("Yüzük boyutu tam sayı olmalı")
+            raise TypeError("Yüzük ölçüsü tam sayı olmalı")
         if not 5 <= new_size <= 15:
             raise ValueError("Yüzük ölçüsü 5 ile 15 arasında olmalı")
         self._ring_size = new_size
     # Yüzüğün özeti
     def get_info(self):
-        return f"{type(self).__name__} {self.model} ({self.owner_name} - Pil: {self.battery_level}% - Yüzük boyutu: {self.ring_size} )"
+        return f"{type(self).__name__} {self.model} ({self.owner_name} - Pil: {self.battery_level}% - Yüzük ölçüsü: {self.ring_size})"
     # Yüzük için pil x 1.5 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 1.5
@@ -79,6 +80,18 @@ class DeviceService:
     # Servisi bir repository nesnesi ile başlatır
     def __init__(self, repository):
         self.repository = repository
+    # Repository döndürür
+    @property
+    def repository(self):
+        return self._repository
+    # Repository doğrulayıp atar
+    @repository.setter
+    def repository(self, new_repository):
+        if new_repository is None:
+            raise ValueError("Repository boş olamaz")
+        if not hasattr(new_repository, "add") or not hasattr(new_repository, "get_by_id"):
+            raise TypeError("Geçersiz repository nesnesi")
+        self._repository = new_repository
     # Cihazı eşleşmiş duruma getirerek depoya ekler
     def pair_device(self, device):
         if not isinstance(device, WearableDeviceBase):
@@ -96,7 +109,7 @@ class DeviceService:
         device = self.repository.get_by_id(device_id)
         device.update_battery(new_level)
         return device
-    # Belirtilen kulllanıcıya ait cihazları döndürür
+    # Belirtilen kullanıcıya ait cihazları döndürür
     def get_devices_by_owner(self, owner_name):
         return self.repository.filter_by_owner(owner_name)
     # Pil seviyesi eşik değerinin altındaki cihazları döndürür
@@ -107,7 +120,7 @@ class DeviceService:
                 low_devices.append(device)
         return low_devices
     # ID'si verilen cihazı kullanımdan kaldırır
-    def remove_device(self, device_id):
+    def retire_device(self, device_id):
         device = self.repository.get_by_id(device_id)
         device.status = "retired"
         return device
