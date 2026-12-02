@@ -1,4 +1,4 @@
-from app.modules.module_1.base import WearableDeviceBase
+from app.module_1.base import WearableDeviceBase
 # Akıllı Saat
 class SmartWatch(WearableDeviceBase):
     # Saatte kullanılabilecek ekran türleri
@@ -25,6 +25,21 @@ class SmartWatch(WearableDeviceBase):
     # Saat için pil x 0.5 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 0.5
+    # Sözlükteki verilerden akıllı saat nesnesi üretir
+    @classmethod
+    def from_dict(cls, data):
+        required = ("device_id", "owner_name", "model", "battery_level", "status", "screen_type")
+        count = 0
+        if isinstance(data, dict):
+            for key in data:
+                count += 1
+                if key not in required:
+                    raise ValueError(f"Geçersiz alan: {key}")
+            if count != len(required):
+                raise ValueError("Eksik giriş yaptınız")
+            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["screen_type"])
+        else:
+            raise TypeError("Veri sözlük olmalı")
 # Fitness Bilekliği
 class FitnessBand(WearableDeviceBase):
     # WearableDeviceBase sınıfından türetilmiş bir fitness bileklik nesnesi oluşturur
@@ -51,6 +66,21 @@ class FitnessBand(WearableDeviceBase):
     # Bileklik için pil x 1.0 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 1.0
+    # Sözlükteki verilerden fitness bileklik nesnesi üretir
+    @classmethod
+    def from_dict(cls, data):
+        required = ("device_id", "owner_name", "model", "battery_level", "status", "water_resistant")
+        count = 0
+        if isinstance(data, dict):
+            for key in data:
+                count += 1
+                if key not in required:
+                    raise ValueError(f"Geçersiz alan: {key}")
+            if count != len(required):
+                raise ValueError("Eksik giriş yaptınız")
+            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["water_resistant"])
+        else:
+            raise TypeError("Veri sözlük olmalı")
 # Akıllı yüzük
 class SmartRing(WearableDeviceBase):
     # WearableDeviceBase sınıfından türetilmiş bir akıllı yüzük nesnesi oluşturur
@@ -75,6 +105,21 @@ class SmartRing(WearableDeviceBase):
     # Yüzük için pil x 1.5 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 1.5
+    # Sözlükteki verilerden akıllı yüzük nesnesi üretir
+    @classmethod
+    def from_dict(cls, data):
+        required = ("device_id", "owner_name", "model", "battery_level", "status", "ring_size")
+        count = 0
+        if isinstance(data, dict):
+            for key in data:
+                count += 1
+                if key not in required:
+                    raise ValueError(f"Geçersiz alan: {key}")
+            if count != len(required):
+                raise ValueError("Eksik giriş yaptınız")
+            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["ring_size"])
+        else:
+            raise TypeError("Veri sözlük olmalı")
 # Cihazlarla ilgili iş kurallarını yöneten servis sınıfı
 class DeviceService:
     # Servisi bir repository nesnesi ile başlatır
@@ -89,8 +134,9 @@ class DeviceService:
     def repository(self, new_repository):
         if new_repository is None:
             raise ValueError("Repository boş olamaz")
-        if not hasattr(new_repository, "add") or not hasattr(new_repository, "get_by_id"):
-            raise TypeError("Geçersiz repository nesnesi")
+        for method_name in ("add", "get_by_id", "get_all", "filter_by_owner", "filter_by_status"):
+            if not hasattr(new_repository, method_name):
+                raise TypeError("Geçersiz repository nesnesi")
         self._repository = new_repository
     # Cihazı eşleşmiş duruma getirerek depoya ekler
     def pair_device(self, device):

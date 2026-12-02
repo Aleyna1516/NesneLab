@@ -1,4 +1,4 @@
-from app.modules.module_1.base import WearableDeviceBase
+from app.module_1.base import WearableDeviceBase
 # Cihazları bellekte sözlük şeklinde saklayan depo sınıfı
 class DeviceRepository:
     # Boş bir cihaz deposu oluşturur
@@ -13,13 +13,15 @@ class DeviceRepository:
         self._devices[device.device_id] = device
     # Cihazı depodan siler
     def remove(self, device_id):
-        if device_id not in self._devices:
+        clean_id = WearableDeviceBase.validate_text(device_id, "device_id")
+        if clean_id not in self._devices:
             raise LookupError("Cihaz bulunamadı")
-        del self._devices[device_id]
+        del self._devices[clean_id]
     # ID'si verilen cihazı döndürür yoksa hata verir
     def get_by_id(self, device_id):
-        if device_id in self._devices:
-            return self._devices[device_id]
+        clean_id = WearableDeviceBase.validate_text(device_id, "device_id")
+        if clean_id in self._devices:
+            return self._devices[clean_id]
         raise LookupError("Cihaz bulunamadı")
     # İstenen kullanıcıya ait cihazları döndürür
     def filter_by_owner(self, owner_name):

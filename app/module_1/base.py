@@ -73,7 +73,7 @@ class WearableDeviceBase(ABC):
         if not isinstance(threshold, int) or isinstance(threshold, bool):
             raise TypeError("Eşik değeri tam sayı olmalı")
         if not self.is_valid_percentage(threshold):
-            raise ValueError("Eşik değeri 0 ile 100 arasında tam sayı olmalı")
+            raise ValueError("Eşik değeri 0 ile 100 arasında olmalı")
         return self.battery_level < threshold
     # Pil seviyesini günceller
     def update_battery(self, new_level):
@@ -81,7 +81,7 @@ class WearableDeviceBase(ABC):
     # Sözlükteki verilerden cihaz nesnesi üretir
     @classmethod
     def from_dict(cls, data):
-        required = ("device_id","owner_name","model","battery_level","status") 
+        required = ("device_id","owner_name","model","battery_level","status")
         count = 0
         if isinstance(data, dict):
             for key in data:
@@ -89,7 +89,7 @@ class WearableDeviceBase(ABC):
                 if key not in required:
                     raise ValueError(f"Geçersiz alan: {key}")
             if count != len(required):
-                raise ValueError("Eksik giriş yaptınız")   
+                raise ValueError("Eksik giriş yaptınız")
             return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"])
         else:
             raise TypeError("Veri sözlük olmalı")
