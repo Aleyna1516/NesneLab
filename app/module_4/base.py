@@ -13,15 +13,18 @@ class AlertBase(ABC):
         return self._message
     @message.setter
     def message(self,value):
-        if not value:
+        if not isinstance(value,str) or not value.strip():
             raise ValueError("Mesaj boş olamaz.")
-        self._message=value
+        self._message=value.strip()
     @property
     def priority(self):
         return self._priority
     @priority.setter
     def priority(self,value):
-        if value!="low" and value!="medium" and value!="high" and value!="critical":
+        if not isinstance(value,str):
+            raise ValueError("Geçersiz öncelik seviyesi")
+        value=value.strip().title()
+        if value!="Low" and value!="Medium" and value!="High" and value!="Critical":
             raise ValueError("Öncelik düşük,orta,yüksek veya kritik olmalıdır.")
         self._priority=value
     @property
@@ -29,7 +32,10 @@ class AlertBase(ABC):
         return self._status
     @status.setter
     def status(self, value):
-        if value!="new" and value!="seen" and value!="dismissed" and value!="resolved":
+        if not isinstance(value,str):
+            raise ValueError("Geçersiz durum")
+        value=value.strip().title()
+        if value!="New" and value!="Seen" and value!="Dismissed" and value!="Resolved":
             raise ValueError("Durum yeni,görüldü,kapatıldı veya çzöüldü olmalıdır.")
         self._status=value
     @property
@@ -37,7 +43,7 @@ class AlertBase(ABC):
         return self._alert_id
     @alert_id.setter
     def alert_id(self,value):
-        if not value or value<=0 or isinstance(value,int):
+        if not isinstance(value,int) or isinstance(value,bool) or value<=0 :
             raise ValueError("Id pozitif tam sayı olmalıdır")
         self._alert_id =value
     @property
@@ -45,10 +51,9 @@ class AlertBase(ABC):
         return self._owner_name
     @owner_name.setter
     def owner_name(self,value):
-        value=value.strip()
-        if not value or not isinstance(value,str):
+        if not isinstance(value,str) or not value.strip():
             raise ValueError("Kullanıcı adı boş olamaz veya boşluklardan oluşamaz.")
-        self._owner_name=value
+        self._owner_name=value.strip()
     @property
     def created_at(self):
         return self._created_at

@@ -1,5 +1,5 @@
 # app/modules/module_4/implementations.py
-from app.modules.module_4.base import AlertBase
+from app.module_4.base import AlertBase
 
 class BatteryAlert(AlertBase):
     def __init__(self,alert_id,owner_name,message,priority,created_at,status,device_number):

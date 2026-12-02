@@ -39,7 +39,63 @@ class AlertRepository:
     def update_status(self,alert_id,new_status):
         alert=self.get_by_id(alert_id)
         alert.status=new_status
-
+    def get_alerts_by_status(self,status):
+        status_alerts=[]
+        for alert in self.alerts:
+            if alert.status==status:
+                status_alerts.append(alert)
+        if not status_alerts:
+            raise ValueError("Belirli bir duruma sahip uyarı yok")
+        return status_alerts
+    def get_alerts_by_date(self,date):
+        date_alerts=[]
+        for alert in self.alerts:
+            if alert.created_at==date:
+                date_alerts.append(alert)
+        if not date_alerts:
+            raise ValueError("Belirtilen tarihte kayıt bulunamadı")
+        return date_alerts
+    def get_alerts_by_date_range(self,start_date,end_date):
+        date_alerts=[]
+        for alert in self.alerts:
+            if start_date<=alert.created_at<=end_date:
+                date_alerts.append(alert)
+        if not date_alerts:
+            raise ValueError("Belirtilen tarih aralığında kayıt bulunumadıı")
+        return date_alerts
+    def get_alerts_by_owner_and_status(self,name,status):
+        owner_and_status_alert=[]
+        for alert in self.alerts:
+            if alert.owner_name==name and alert.status==status:
+                owner_and_status_alert.append(alert)
+        if not owner_and_status_alert:
+            raise ValueError("Belirtilen kullanıcıya ve duruma ait uyarı bulunamadı.")
+        return owner_and_status_alert
+    def get_alerts_by_priority_and_status(self,priority,status):
+        priority_and_status_alerts=[]
+        for alert in self.alerts:
+            if alert.priority==priority and alert.status==status:
+                priority_and_status_alerts.append(alert)
+        if not priority_and_status_alerts:
+            raise ValueError("Belirtilen öncelik ve duruma uygun uyarı bulunamadı.")
+        return priority_and_status_alerts
+    def get_alerts_by_owner_and_priority(self,name,priority):
+        owner_and_priority_alert=[]
+        for alert in self.alerts:
+            if alert.owner_name==name and alert.priority==priority:
+                owner_and_priority_alert.append(alert)
+        if not owner_and_priority_alert:
+            raise ValueError("Belirtilen kullanıcıya ve önceliğe uygun uyarı bulunamadı.")
+        return owner_and_priority_alert
+    def get_alerts_by_owner_and_date(self,name,date):
+        owner_and_date_alerts=[]
+        for alert in self.alerts:
+            if alert.owner_name==name and alert.created_at==date:
+                owner_and_date_alerts.append(alert)
+        if not owner_and_date_alerts:
+            raise ValueError("Belirtilen kullanıcı ve tarihe uygun uyarı bulunamadı")
+        return owner_and_date_alerts
+    
 class AlertService:
     def __init__(self,repository):
         self.repository=repository
@@ -57,6 +113,20 @@ class AlertService:
         return self.repository.get_all_alerts()
     def update_status(self,alert_id,new_status):
         self.repository.update_status(alert_id,new_status)
+    def get_alerts_by_status(self,status):
+        return self.repository.get_alerts_by_status(status)
+    def get_alerts_by_date(self,date):
+        return self.repository.get_alerts_by_date(date)
+    def get_alerts_by_date_range(self,start_date,end_date):
+        return self.repository.get_alerts_by_date_range(start_date,end_date)
+    def get_alerts_by_owner_and_status(self,name,status):
+        return self.repository.get_alerts_by_owner_and_status(name,status)
+    def get_alerts_by_priority_and_status(self,priority,status):
+        return self.repository.get_alerts_by_priority_and_status(priority,status)
+    def get_alerts_by_owner_and_priority(self,name,priority):
+        return self.repository.get_alerts_by_owner_and_priority(name,priority)
+    def get_alerts_by_owner_and_date(self,name,date):
+        return self.repository.get_alerts_by_owner_and_date(name,date)
     
 class AlertController:
     def __init__(self,service):
@@ -67,11 +137,25 @@ class AlertController:
         self.service.delete_alert(alert_id)
     def get_alert(self,alert_id):
         return self.service.get_alert(alert_id)
-    def get_user_alert(self,name):
+    def get_user_alerts(self,name):
         return self.service.get_user_alerts(name)
-    def get_priority_alert(self,priority):
+    def get_priority_alerts(self,priority):
         return self.service.get_priority_alerts(priority)
     def get_all_alerts(self):
         return self.service.get_all_alerts() 
     def update_status(self,alert_id,new_status):
         self.service.update_status(alert_id,new_status)
+    def get_alerts_by_status(self,status):
+        return self.service.get_alerts_by_status(status)
+    def get_alerts_by_date(self,date):
+        return self.service.get_alerts_by_date(date)
+    def get_alerts_by_date_range(self,start_date,end_date):
+        return self.service.get_alerts_by_date_range(start_date,end_date)
+    def get_alerts_by_owner_and_status(self,name,status):
+        return self.service.get_alerts_by_owner_and_status(name,status)
+    def get_alerts_by_priority_and_status(self,priority,status):
+        return self.service.get_alerts_by_priority_and_status(priority,status)
+    def get_alerts_by_owner_and_priority(self,name,priority):
+        return self.service.get_alerts_by_owner_and_priority(name,priority)
+    def get_alerts_by_owner_and_date(self,name,date):
+        return self.service.get_alerts_by_owner_and_date(name,date)

@@ -2,7 +2,7 @@ from app.module_4.implementations import BatteryAlert, GoalReminderAlert, Abnorm
 from app.module_4.repository import AlertRepository
 from app.module_4.service import AlertService
 from app.module_4.controller import AlertController
-
+from datetime import datetime
 repository = AlertRepository()
 service = AlertService(repository)
 controller = AlertController(service)
@@ -11,9 +11,9 @@ alert = BatteryAlert(
     1,
     "Ayşe",
     "Batarya seviyesi kritik.",
-    "Yüksek",
-    "2026-12-01",
-    "Aktif",
+    "High",
+    datetime(2026,12,1),
+    "New",
     101)
 controller.create_alert(alert)
 print(controller.get_alert(1))
@@ -22,9 +22,9 @@ alert2=GoalReminderAlert(
     2,
     "Ecrin",
     "Hedef Hatırlatması",
-    "Orta",
-    "2026-01-26"
-    "Aktif",
+    "Medium",
+    datetime(2026,1,26),
+    "Seen",
     5)
 controller.create_alert(alert2)
 print(controller.get_alert(2))
@@ -33,16 +33,16 @@ alert3=AbnormalValueAlert(
     3,
     "Yıldız",
     "Anormal Değerler",
-    "Düşük",
-    "2030-09-21",
-    "Aktif",
+    "Low",
+    datetime(2023,6,14),
+    "Dismissed",
     "Sıcaklık",
     39.5)
 controller.create_alert(alert3)
 print(controller.get_alert(3))
 print(controller.get_all_alerts())
-print(controller.get_user_alert("Ayşe"))
-print(controller.get_priority_alerts("Yüksek"))
+print(controller.get_user_alerts("Ayşe"))
+print(controller.get_priority_alerts("High"))
 try:
     print(controller.get_alert(9999))
 except ValueError as v:
@@ -52,13 +52,97 @@ try:
 except ValueError as k:
     print("Hata:",k)
 try:
-    print(controller.get_priority_alerts("Çok Yüksek"))
+    print(controller.get_priority_alerts("Very High"))
 except ValueError as l:
     print("Hata:",l)
 
 controller.delete_alert(2)
 print(controller.get_all_alerts())
+
+try:
+    controller.delete_alert(2)
+except ValueError as b:
+    print(controller.get_alert(2))
+
 try:
     controller.delete_alert(999)
 except ValueError as m:
     print("Hata:" , m)
+
+controller.update_status(1,"Resolved")
+print(controller.get_alert(1).status)
+
+try:
+    print(controller.update_status(1,"Waiting"))
+except ValueError as a:
+    print("Hata:" ,a)
+    
+try:
+    print(controller.get_alerts_by_status("Seen"))
+except ValueError as b:
+    print("Hata:",b)
+
+try:
+    print(controller.get_alerts_by_status("Waating"))
+except ValueError as c:
+    print("Hata:" ,c)
+
+try:
+    print(controller.get_alerts_by_date(datetime(2026,12,1)))
+except ValueError as d:
+    print("Hata:", d)
+
+try:
+    print(controller.get_alerts_by_date(datetime(2025,1,1)))
+except ValueError as e:
+    print("Hata:" ,e)
+
+try:
+    print(controller.get_alerts_by_date_range((datetime(2026,1,1)),(datetime(2026,12,31))))
+except ValueError as f:
+    print("Hata:",f)
+
+try:
+    print(controller.get_alerts_by_date_range((datetime(2024,1,1)),(datetime(2024,12,31)))) 
+except ValueError as g:
+    print("Hata:" ,g) 
+
+try:
+    print(controller.get_alerts_by_owner_and_status("Ayşe","Resolved"))
+except ValueError as h:
+    print("Hata:", h)
+
+try:
+    print(controller.get_alerts_by_owner_and_status("Ayşe","Seen"))
+except ValueError as ı:
+    print("Hata:", ı)
+
+try:
+    print(controller.get_alerts_by_priority_and_status("High","Resolved"))
+except ValueError as i :
+    print("Hata:",i)
+
+try:
+    print(controller.get_alerts_by_priority_and_status("Low","Resolwed"))
+except ValueError as j:
+    print("Hata:",j)
+
+try:
+    print(controller.get_alerts_by_owner_and_priority("Yıldız","Dismissed"))
+except ValueError as k:
+    print("Hata:",k)
+
+try:
+    print(controller.get_alerts_by_owner_and_priority("Yıldız","Seen"))
+except ValueError as l:
+    print("Hata:" ,l)
+
+try:
+    print(controller.get_alerts_by_owner_and_date("Ayşe",(datetime(2026,12,1))))
+except ValueError as m:
+    print("Hata:" ,m)
+
+try:
+    print(controller.get_alerts_by_owner_and_date("Ayşe",(datetime(2026,12,3))))
+except ValueError as n:
+    print("Hata:",n)
