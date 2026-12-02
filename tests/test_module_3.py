@@ -1,6 +1,7 @@
 import unittest
 from datetime import date,time
 from app.module_3.implementations import DailyStepGoal,SleepDurationGoal,ActiveMinutesGoal
+from app.module_3.repository import GoalRepository
 # Günlük adım hedefinin davranışlarını kontrol eder.
 class TestDailyStepGoal(unittest.TestCase):
     # Yeni hedefin başlangıç değerlerini kontrol eder.
@@ -109,6 +110,58 @@ class TestActiveMinutes(unittest.TestCase):
             aktivite_hedefi.update_progress(1441)
         self.assertEqual(aktivite_hedefi.current_value,20)
         self.assertEqual(aktivite_hedefi.status,"active")
+# Hedef kayıtlarının yönetimini kontrol eder.
+class TestGoalRepository(unittest.TestCase):
+    #Eklenen hedefin kimliğiyle aynı nesne olarak bulunabildiğini kontrol eder.
+    def test_add_and_get_by_id(self):
+        depo=GoalRepository()
+        hedef=DailyStepGoal("H001","Gizem",8000,date(2026,12,2),0.65)
+        depo.add(hedef)
+        self.assertIs(depo.get_by_id("H001"),hedef)
+    # Aynı kimlikli ikinci hedefi reddeder ve ilk kaydı korur.
+    def test_duplicate_id_is_rejected(self):
+        depo=GoalRepository()
+        ilk_hedef=DailyStepGoal("H001","Gizem",8000,date(2026,12,2),0.65)
+        ikinci_hedef=DailyStepGoal("H001","Aleyna",5000,date(2026,12,2),0.70)
+        depo.add(ilk_hedef)
+        with self.assertRaises(ValueError):
+            depo.add(ikinci_hedef)
+        self.assertIs(depo.get_by_id("H001"),ilk_hedef)
+        self.assertEqual(len(depo.list_all()),1)
+    # Silinen hedefin bulunamadığını ve diğer kaydın korunduğunu kontrol eder.
+    def test_remove_preserves_other_goals(self):
+        depo=GoalRepository()
+        ilk_hedef=DailyStepGoal("H001","Gizem",8000,date(2026,12,2),0.65)
+        ikinci_hedef=DailyStepGoal("H002","Aleyna",5000,date(2026,12,2),0.70)
+        depo.add(ilk_hedef)
+        depo.add(ikinci_hedef)
+        silinen=depo.remove("H001")
+        self.assertIs(silinen,ilk_hedef)
+        with self.assertRaises(KeyError):
+            depo.get_by_id("H001")
+        self.assertIs(depo.get_by_id("H002"),ikinci_hedef)
+        self.assertEqual(len(depo.list_all()),1)
+    # Kullanıcı filtresinin yalnızca ilgili kullanıcının hedeflerini döndürdüğünü kontrol eder.
+    def test_fiter_by_owner(self):
+        depo=GoalRepository()
+        ilk_hedef=DailyStepGoal("H001","Gizem",8000,date(2026,12,2),0.65)
+        ikinci_hedef=SleepDurationGoal("H002","Gizem",8,date(2026,12,2),time(23,30))
+        diger_hedef=DailyStepGoal("H003","Aleyna",5000,date(2026,12,2),0.70)
+        depo.add(ilk_hedef)
+        depo.add(ikinci_hedef)
+        depo.add(diger_hedef)
+        sonuc=depo.filter_by_owner("Gizem")
+        self.assertCountEqual(sonuc,[ilk_hedef,ikinci_hedef])
+    # Durum filtresinin yalnızca durakatılmış hedefleri döndürdüğünü kontrol eder.
+    def test_filter_by_status(self):
+        depo=GoalRepository()
+        aktif_hedef=DailyStepGoal("H001","Gizem",8000,date(2026,12,2,),0.65)
+        duraklatilan=DailyStepGoal("H002","Aleyna",5000,date(2026,12,2),0.70)
+        duraklatilan.pause()
+        depo.add(aktif_hedef)
+        depo.add(duraklatilan)
+        sonuc=depo.filter_by_status("paused")
+        self.assertEqual(sonuc,[duraklatilan])
                  
                   
 
