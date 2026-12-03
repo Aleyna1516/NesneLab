@@ -20,6 +20,7 @@ def run_demo():
     dict_ring = SmartRing.from_dict(ring_data)
     service.pair_device(dict_ring)
     print(dict_ring.get_info())
+    print(dict_ring.status)
     # Pil seviyeleri güncelleniyor
     service.update_battery("R-003", 12)
     print(repository.get_by_id("R-003").battery_level)
@@ -48,12 +49,34 @@ def run_demo():
     except ValueError as e:
         print(f"Hata: {e}")
     try:
+        service.update_battery("W-001", "50")
+    except TypeError as e:
+        print(f"Hata: {e}")
+    try:
         service.update_status("B-002", "syncing")
     except ValueError as e:
         print(f"Hata: {e}")
+    try:
+        service.transfer_device("B-002", "Mehmet")
+    except ValueError as e:
+        print(f"Hata: {e}")
+    try:
+        SmartWatch.from_dict({"device_id": "W-009"})
+    except ValueError as e:
+        print(f"Hata: {e}")
+    try:
+        repository.add(watch)
+    except ValueError as e:
+        print(f"Hata: {e}")
+    try:
+        service.transfer_device("W-001", "Ayşe")
+    except ValueError as e:
+        print(f"Hata: {e}")
+    print(repository.get_by_id("W-001").owner_name)
     # Geçerli durum listesi ve depodan silme işlemi deneniyor
     print(WearableDeviceBase.get_valid_statuses())
     repository.remove("R-003")
+    print(repository.count())
     try:
         repository.get_by_id("R-003")
     except LookupError as e:

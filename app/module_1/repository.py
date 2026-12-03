@@ -44,3 +44,6 @@ class DeviceRepository:
     # Tüm cihazları döndürür
     def get_all(self):
         return list(self._devices.values())
+    # Depodaki toplam cihaz sayısını döndürür
+    def count(self):
+        return len(self._devices)

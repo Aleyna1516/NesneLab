@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 # Tüm giyilebilir cihazların ortak soyut taban sınıfı
 class WearableDeviceBase(ABC):
-    # Değiştirilememesi için tuple olarak tanımladım
+    #   Geçerli cihaz durumlarını değiştirilemez bir tuple içinde saklanır
     VALID_STATUSES = ("paired", "syncing", "offline", "retired")
     # Cihazın temel bilgilerini alıp doğrulayarak atar
     def __init__(self, device_id, owner_name, model, battery_level, status):
@@ -78,6 +78,12 @@ class WearableDeviceBase(ABC):
     # Pil seviyesini günceller
     def update_battery(self, new_level):
         self.battery_level = new_level
+    # Cihaz kullanımdan kaldırılmış mı diye kontrol eder
+    def is_retired(self):
+        return self.status == "retired"
+    # Cihazın temel alanlarını sözlük olarak döndürür
+    def to_dict(self):
+        return {"device_id": self.device_id, "owner_name": self.owner_name, "model": self.model, "battery_level": self.battery_level, "status": self.status}
     # Sözlükteki verilerden cihaz nesnesi üretir
     @classmethod
     def from_dict(cls, data):

@@ -25,6 +25,11 @@ class SmartWatch(WearableDeviceBase):
     # Saat için pil x 0.5 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 0.5
+    # Akıllı saat bilgilerini sözlük olarak döndürür
+    def to_dict(self):
+        data = super().to_dict()
+        data["screen_type"] = self.screen_type
+        return data
     # Sözlükteki verilerden akıllı saat nesnesi üretir
     @classmethod
     def from_dict(cls, data):
@@ -66,6 +71,11 @@ class FitnessBand(WearableDeviceBase):
     # Bileklik için pil x 1.0 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 1.0
+    # Bileklik bilgilerini sözlük olarak döndürür
+    def to_dict(self):
+        data = super().to_dict()
+        data["water_resistant"] = self.water_resistant
+        return data
     # Sözlükteki verilerden fitness bileklik nesnesi üretir
     @classmethod
     def from_dict(cls, data):
@@ -105,6 +115,11 @@ class SmartRing(WearableDeviceBase):
     # Yüzük için pil x 1.5 saat hesaplar
     def estimated_usage_hours(self):
         return self.battery_level * 1.5
+    # Yüzük bilgilerini sözlük olarak döndürür
+    def to_dict(self):
+        data = super().to_dict()
+        data["ring_size"] = self.ring_size
+        return data
     # Sözlükteki verilerden akıllı yüzük nesnesi üretir
     @classmethod
     def from_dict(cls, data):
@@ -165,6 +180,13 @@ class DeviceService:
             if device.is_low_battery(threshold):
                 low_devices.append(device)
         return low_devices
+    # Cihazın sahibini yeni kullanıcıyla değiştirir
+    def transfer_device(self, device_id, new_owner):
+        device = self.repository.get_by_id(device_id)
+        if device.is_retired():
+            raise ValueError("Kullanımdan kaldırılmış cihaz transfer edilemez")
+        device.owner_name = new_owner
+        return device
     # ID'si verilen cihazı kullanımdan kaldırır
     def retire_device(self, device_id):
         device = self.repository.get_by_id(device_id)
