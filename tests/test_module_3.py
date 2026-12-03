@@ -2,6 +2,7 @@ import unittest
 from datetime import date,time
 from app.module_3.implementations import DailyStepGoal,SleepDurationGoal,ActiveMinutesGoal
 from app.module_3.repository import GoalRepository
+from app.module_3.implementations import GoalService
 # Günlük adım hedefinin davranışlarını kontrol eder.
 class TestDailyStepGoal(unittest.TestCase):
     # Yeni hedefin başlangıç değerlerini kontrol eder.
@@ -162,6 +163,32 @@ class TestGoalRepository(unittest.TestCase):
         depo.add(duraklatilan)
         sonuc=depo.filter_by_status("paused")
         self.assertEqual(sonuc,[duraklatilan])
+#Hedef servisinin kayıt ve raporlama davranışlarını kontrol eder.
+class TestGoalService(unittest.TestCase):
+    #Servisin hedefi kaydetmesini ve tamalandı durumuna geçirmesini kontrol eder.
+    def test_create_and_update_goal(self):
+        depo=GoalRepository()
+        servis=GoalService(depo)
+        hedef=servis.create_goal("step","s001","Gizem",8000,date(2026,12,3),step_length=0.65)
+        sonuc=servis.update_progress("s001",8000)
+        self.assertIs(depo.get_by_id("s001"),hedef)
+        self.assertIs(sonuc,hedef)
+        self.assertEqual(hedef.status,"achieved")
+    #Haftalık raporun kullanıcı ve dönemleri dışarıda tuttuğunu kontrol eder.
+    def test_weekly_report_filters_goals(self):
+        servis=GoalService(GoalRepository())
+        kayitlar=[
+            ("S001", "Gizem", date(2026, 12, 3)),
+            ("S002", "Gizem", date(2026, 12, 8)),
+            ("S003", "Aleyna", date(2026, 12, 3)),
+        ]
+        for kimlik, kullanici, tarih in kayitlar:
+            servis.create_goal( "step",kimlik,kullanici,8000,tarih,step_length=0.65)
+        rapor=servis.weekly_report("Gizem",date(2026,12,1))
+        self.assertEqual(rapor["total_goals"], 1)
+        self.assertEqual(rapor["goals"][0]["goal_id"], "S001")
+        self.assertEqual(rapor["status_counts"]["active"], 1)
+    
                  
                   
 

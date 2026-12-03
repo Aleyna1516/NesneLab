@@ -1,5 +1,6 @@
-from datetime import time
+from datetime import date,time,timedelta
 from .base import GoalBase
+from .repository import GoalRepository
 # Günlük adım hedefini temsil eder.
 class DailyStepGoal(GoalBase):
     # Ortak hedef bilgilerini ve adım uzunluğunu başlatır
@@ -96,6 +97,88 @@ class ActiveMinutesGoal(GoalBase):
     # Aktif dakika hedefinin özetini döndürür.
     def get_summary(self):
         return f"{self.owner_name}: {self.activity_type} - {self.current_value} / {self.target_value}"
+# Hedef oluşturma ,ilerleme ve raporlama işlemlerini yönetir.
+class GoalService:
+    # Servisin kullanacağı hedef deposunu belirler.
+    def __init__(self,repository):
+        if not isinstance(repository,GoalRepository):
+            raise TypeError("Geçerli bir hedef verilmelidir.")
+        self._repository=repository
+    # Belirtilen türde hedef oluşturur ve depoya ekler.
+    def create_goal(self,goal_type,goal_id,owner_name,target_value,start_date,**details):
+        classes={
+            "step":DailyStepGoal,
+            "sleep":SleepDurationGoal,
+            "activity":ActiveMinutesGoal,
+        }
+        if not isinstance(goal_type,str):
+            raise TypeError("Hedef türü metin olmalıdır.")
+        goal_type=goal_type.strip().lower()
+        if goal_type not in classes:
+            raise ValueError("Hedef türü step, sleep veya activity olmalıdır.")
+        goal_class=classes[goal_type]
+        goal=goal_class(goal_id,owner_name,target_value,start_date,**details)
+        self._repository.add(goal)
+        return goal
+    # Kimliği verilen hedefi bulur.
+    def get_goal(self,goal_id):
+        return self._repository.get_by_id(goal_id)
+    # Hedefin ilerlemesini kendi türüne uygun metotla günceller.
+    def update_progress(self,goal_id,value):
+        goal=self.get_goal(goal_id)
+        goal.update_progress(value)
+        return goal
+    #Aktif hedefi duraklatır.
+    def pause_goal(self,goal_id):
+        goal=self.get_goal(goal_id)
+        goal.pause()
+        return goal
+    #Duraklatılmış hedefi yeniden aktif yapar.
+    def resume_goal(self,goal_id):
+        goal=self.get_goal(goal_id)
+        goal.resume()
+        return goal
+    # Hedefi depodan kaldırır.
+    def remove_goal(self,goal_id):
+        return self._repository.remove(goal_id)
+    #Kullanıcının bütün hedeflerini döndürür.
+    def list_user_goals(self,owner_name):
+        return self._repository.filter_by_owner(owner_name)
+    #Farklı hedef türlerinin özetlerini ortak metotla üretir.
+    def get_user_summaries(self,owner_name):
+        goals=self.list_user_goals(owner_name)
+        return [goal.get_summary() for goal in goals]
+    # Belirtilen yedi günlük dönmde başlayan hedeflerin mevcut durumlarını raporlar.
+    def weekly_report(self,owner_name,week_start):
+        if type(week_start) is not date:
+            raise TypeError("Hafta başlangıcı date türünde olmalıdır.")
+        week_end=week_start + timedelta(days=6)
+        goals=[
+            goal for goal in self.list_user_goals(owner_name)
+            if week_start <= goal.start_date <= week_end
+        ]
+        counts={
+            "active":0,
+            "achieved":0,
+            "paused":0,
+            "missed":0,
+        }
+        entries=[]
+        for goal in goals:
+            counts[goal.status] += 1
+            entries.append({
+                "goal_id":goal.goal_id,
+                "summary":goal.get_summary(),
+                "percentage":goal.completion_percentage(),
+                "status":goal.status,
+            })
+            return{
+                "week_start":week_start,
+                "week_end":week_end,
+                "total_goals":len(goals),
+                "status_counts":counts,
+                "goals":entries,
+            }
     
 
     
