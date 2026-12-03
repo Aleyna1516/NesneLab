@@ -250,3 +250,121 @@ class HeartRateMeasurement(MeasurementBase):
             user_age=data.get("user_age", cls.DEFAULT_AGE),
             status=data.get("status", "raw"),
         )
+
+# Uyku suresi ve evresi olcumlerini yoneten alt sinif.
+class SleepMeasurement(MeasurementBase):
+    MIN_HOURS = 0.0
+    MAX_HOURS = 24.0
+    VALID_STAGES = ("awake", "light", "deep", "rem")
+    DEFAULT_TARGET_HOURS = 8.0
+
+    # Uyku olcumu nesnesini uyku evresi ve hedef sure ile baslatir.
+    def __init__(
+        self,
+        measurement_id: str,
+        device_id: str,
+        value: float,
+        recorded_at,
+        sleep_stage: str = "deep",
+        target_hours: float = DEFAULT_TARGET_HOURS,
+        status: str = "raw",
+    ):
+        super().__init__(measurement_id, device_id, value, recorded_at, status)
+        self.sleep_stage = sleep_stage
+        self.target_hours = target_hours
+
+    # Uyku evresini dondurur.
+    @property
+    def sleep_stage(self) -> str:
+        return self._sleep_stage
+
+    # Uyku evresini gecerli evreler arasindan dogrular ve atar.
+    @sleep_stage.setter
+    def sleep_stage(self, new_stage: str) -> None:
+        if not isinstance(new_stage, str) or new_stage.strip().lower() not in self.VALID_STAGES:
+            raise InvalidMeasurementValueError(f"sleep_stage su degerlerden biri olmalidir: {self.VALID_STAGES}")
+        self._sleep_stage = new_stage.strip().lower()
+
+    # Gunluk hedef uyku suresini saat cinsinden dondurur.
+    @property
+    def target_hours(self) -> float:
+        return self._target_hours
+
+    # Hedef uyku suresini mantikli saat araliginda dogrular ve atar.
+    @target_hours.setter
+    def target_hours(self, new_target: float) -> None:
+        if isinstance(new_target, bool) or not isinstance(new_target, (int, float)):
+            raise InvalidMeasurementValueError("target_hours sayisal olmalidir.")
+        if not (1.0 <= float(new_target) <= 16.0):
+            raise InvalidMeasurementValueError("target_hours 1.0 ile 16.0 saat arasinda olmalidir.")
+        self._target_hours = float(new_target)
+
+    # Uyku suresinin 0-24 saat sinirlari icinde olup olmadigini kontrol eder.
+    def validate_value(self) -> bool:
+        return self.MIN_HOURS <= self.value <= self.MAX_HOURS
+
+    # Uyku olcumu birimini dondurur.
+    def get_unit(self) -> str:
+        return "saat"
+
+    # Uyku suresinin hedef sureyi karsilayip karsilamadigini kontrol eder.
+    def is_sufficient_sleep(self) -> bool:
+        return self.value >= self.target_hours
+
+    # Uyku suresi ve evresine gore 0-100 arasi kalite skoru hesaplar.
+    def calculate_quality_score(self) -> float:
+        stage_weights = {"awake": 0.4, "light": 0.75, "rem": 0.9, "deep": 1.0}
+        duration_ratio = min(self.value / self.target_hours, 1.0)
+        score = duration_ratio * stage_weights[self.sleep_stage] * 100
+        return round(score, 2)
+
+    # Uyku kalitesi skoruna gore seviye etiketi dondurur.
+    def get_quality_label(self) -> str:
+        score = self.calculate_quality_score()
+        if score < 50:
+            return "zayif"
+        if score < 80:
+            return "orta"
+        return "iyi"
+
+    # Uyku olcumune ozel ozet metrik sozlugu uretir.
+    def calculate_summary_metric(self) -> dict:
+        return {
+            "sleep_hours": self.value,
+            "sleep_minutes": self.hours_to_minutes(self.value),
+            "sleep_stage": self.sleep_stage,
+            "target_hours": self.target_hours,
+            "is_sufficient": self.is_sufficient_sleep(),
+            "quality_score": self.calculate_quality_score(),
+            "quality_label": self.get_quality_label(),
+        }
+
+    # Uyku olcumunu ek alanlarla birlikte sozluge cevirir.
+    def to_dict(self) -> dict:
+        data = super().to_dict()
+        data.update({
+            "sleep_stage": self.sleep_stage,
+            "target_hours": self.target_hours,
+            "quality_score": self.calculate_quality_score(),
+        })
+        return data
+
+    # Saat cinsinden uyku suresini dakikaya cevirir.
+    @staticmethod
+    def hours_to_minutes(hours: float) -> int:
+        if isinstance(hours, bool) or not isinstance(hours, (int, float)) or hours < 0:
+            raise InvalidMeasurementValueError("Saat degeri negatif olmayan sayisal bir deger olmalidir.")
+        return int(round(hours * 60))
+
+    # Sozluk verisinden SleepMeasurement nesnesi olusturur.
+    @classmethod
+    def from_dict(cls, data: dict) -> "SleepMeasurement":
+        return cls(
+            measurement_id=data["measurement_id"],
+            device_id=data["device_id"],
+            value=data["value"],
+            recorded_at=data["recorded_at"],
+            sleep_stage=data.get("sleep_stage", "deep"),
+            target_hours=data.get("target_hours", cls.DEFAULT_TARGET_HOURS),
+            status=data.get("status", "raw"),
+        )
