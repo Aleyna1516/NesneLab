@@ -68,3 +68,7 @@ class AlertBase(ABC):
     @abstractmethod
     def get_alert_details(self):
         pass
+    def __str__(self):
+        return f"Uyarı Id: {self.alert_id}\nKullanıcı Adı: {self.owner_name}\nMesaj: {self.message}\nÖncelik: {self.priority}\nDurum: {self.status}\nTarih: {self.created_at}\nUyarı Türü: {self.get_alert_type()}\n{self.get_alert_details()}"
+    def __repr__(self):
+        return self.__str__()

@@ -57,6 +57,8 @@ class AlertRepository:
         return date_alerts
     def get_alerts_by_date_range(self,start_date,end_date):
         date_alerts=[]
+        if end_date<start_date:
+            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
         for alert in self.alerts:
             if start_date<=alert.created_at<=end_date:
                 date_alerts.append(alert)
@@ -97,6 +99,8 @@ class AlertRepository:
         return owner_and_date_alerts
     def get_alerts_by_owner_and_date_range(self,name,start_date,end_date):
         owner_and_date_range_alerts=[]
+        if end_date<start_date:
+            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
         for alert in self.alerts:
             if alert.owner_name==name and start_date<=alert.created_at<=end_date:
                 owner_and_date_range_alerts.append(alert)
@@ -113,6 +117,8 @@ class AlertRepository:
         return owner_priority_status_alerts
     def get_alerts_by_priority_and_date_range(self,priority,start_date,end_date):
         priority_date_range_alerts=[]
+        if end_date<start_date:
+            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
         for alert in self.alerts:
             if alert.priority==priority and start_date<=alert.created_at<=end_date:
                 priority_date_range_alerts.append(alert)
@@ -121,6 +127,8 @@ class AlertRepository:
         return priority_date_range_alerts
     def get_alerts_by_status_and_date_range(self,status,start_date,end_date):
         status_date_range_alerts=[]
+        if end_date<start_date:
+            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
         for alert in self.alerts:
             if alert.status==status and start_date<=alert.created_at<=end_date:
                 status_date_range_alerts.append(alert)
@@ -129,12 +137,15 @@ class AlertRepository:
         return status_date_range_alerts
     def get_alerts_by_owner_and_status_and_date_range(self,name,status,start_date,end_date):
         owner_status_date_range_alerts=[]
+        if end_date<start_date:
+            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
         for alert in self.alerts:
             if alert.owner_name==name and alert.status==status and start_date<=alert.created_at<=end_date:
                 owner_status_date_range_alerts.append(alert)
         if not owner_status_date_range_alerts:
             raise ValueError("Belirtilen kullanıcı, durum ve tarih aralığına uygun uyarı bulunamadı.")
         return owner_status_date_range_alerts
+    
         
 class AlertService:
     def __init__(self,repository):

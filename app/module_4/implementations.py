@@ -3,7 +3,7 @@ from app.module_4.base import AlertBase
 
 class BatteryAlert(AlertBase):
     def __init__(self,alert_id,owner_name,message,priority,created_at,status,device_number):
-        super().__init(alert_id,owner_name,message,priority,created_at,status)
+        super().__init__(alert_id,owner_name,message,priority,created_at,status)
         self.device_number=device_number
     @property
     def device_number(self):
@@ -19,7 +19,7 @@ class BatteryAlert(AlertBase):
         return f"Cihaz Numarası: {self._device_number}"
 class GoalReminderAlert(AlertBase):
     def __init__(self,alert_id,owner_name,message,priority,created_at,status,goal_number):
-        super().__init(alert_id,owner_name,message,priority,created_at,status)
+        super().__init__(alert_id,owner_name,message,priority,created_at,status)
         self.goal_number=goal_number
     @property
     def goal_number(self):
