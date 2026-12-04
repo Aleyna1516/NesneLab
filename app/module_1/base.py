@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 # Tüm giyilebilir cihazların ortak soyut taban sınıfı
 class WearableDeviceBase(ABC):
-    #   Geçerli cihaz durumlarını değiştirilemez bir tuple içinde saklanır
+    # Geçerli cihaz durumlarını değiştirilemez bir tuple içinde saklanır
     VALID_STATUSES = ("paired", "syncing", "offline", "retired")
     # Cihazın temel bilgilerini alıp doğrulayarak atar
     def __init__(self, device_id, owner_name, model, battery_level, status):

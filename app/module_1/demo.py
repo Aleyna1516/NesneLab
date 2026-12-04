@@ -1,6 +1,6 @@
-from app.module_1.base import WearableDeviceBase
-from app.module_1.implementations import SmartWatch, FitnessBand, SmartRing, DeviceService
-from app.module_1.repository import DeviceRepository
+from .base import WearableDeviceBase
+from .implementations import SmartWatch, FitnessBand, SmartRing, DeviceService
+from .repository import DeviceRepository
 # Cihaz modülünün örnek senaryosunu çalıştırır
 def run_demo():
     # Cihaz yönetim modülü demosu
@@ -68,10 +68,7 @@ def run_demo():
         repository.add(watch)
     except ValueError as e:
         print(f"Hata: {e}")
-    try:
-        service.transfer_device("W-001", "Ayşe")
-    except ValueError as e:
-        print(f"Hata: {e}")
+    service.transfer_device("W-001", "Ayşe")
     print(repository.get_by_id("W-001").owner_name)
     # Geçerli durum listesi ve depodan silme işlemi deneniyor
     print(WearableDeviceBase.get_valid_statuses())

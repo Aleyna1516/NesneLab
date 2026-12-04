@@ -1,4 +1,4 @@
-from app.module_1.base import WearableDeviceBase
+from .base import WearableDeviceBase
 # Cihazları bellekte sözlük şeklinde saklayan depo sınıfı
 class DeviceRepository:
     # Boş bir cihaz deposu oluşturur

@@ -1,4 +1,4 @@
-from app.module_1.base import WearableDeviceBase
+from .base import WearableDeviceBase
 # Akıllı Saat
 class SmartWatch(WearableDeviceBase):
     # Saatte kullanılabilecek ekran türleri
