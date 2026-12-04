@@ -172,7 +172,7 @@ class GoalService:
                 "percentage":goal.completion_percentage(),
                 "status":goal.status,
             })
-            return{
+        return{
                 "week_start":week_start,
                 "week_end":week_end,
                 "total_goals":len(goals),

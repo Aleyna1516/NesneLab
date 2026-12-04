@@ -188,6 +188,54 @@ class TestGoalService(unittest.TestCase):
         self.assertEqual(rapor["total_goals"], 1)
         self.assertEqual(rapor["goals"][0]["goal_id"], "S001")
         self.assertEqual(rapor["status_counts"]["active"], 1)
+    # Hedef bulunmayan haftada boş bir rapor döndürüldüğünü kontrol eder.
+    def test_weekly_report_without_goals(self):
+        servis=GoalService(GoalRepository())
+        rapor=servis.weekly_report("Gizem",date(2026,12,1))
+        self.assertEqual(rapor["week_start"],date(2026,12,1))
+        self.assertEqual(rapor["week_end"],date(2026,12,7))
+        self.assertEqual(rapor["total_goals"],0)
+        self.assertEqual(rapor["goals"],[])
+        self.assertEqual(rapor["status_counts"],{"active":0,"achieved":0,"paused":0,"missed":0})
+    #Bütün hedeflerin durumları ve yüzdeleriyle raporlandığını kontrol eder.
+    def test_weekly_report_includes_all_goals(self):
+        servis=GoalService(GoalRepository())
+        for goal_id in ("R001","R002","R003"):
+            servis.create_goal("step",goal_id,"Gizem",8000,date(2026,12,3),step_length=0.65,)
+        servis.update_progress("R001",8000)
+        servis.pause_goal("R002")
+        servis.update_progress("R003",2000)
+        rapor=servis.weekly_report("Gizem",date(2026,12,1))
+        self.assertEqual(rapor["total_goals"],3)
+        self.assertEqual(len(rapor["goals"]),3)
+        self.assertEqual(rapor["status_counts"],{"active":1,"achieved":1,"paused":1,"missed":0})
+        kayitlar={kayit["goal_id"]: kayit for kayit in rapor ["goals"]}
+        self.assertEqual(kayitlar["R001"]["percentage"],100)
+        self.assertEqual(kayitlar["R002"]["status"],"paused")
+        self.assertEqual(kayitlar["R003"]["percentage"],25)
+    #Hafta sınırlarını dahil edip dönem dışındaki hedefleri dışladığını kontrol eder.
+    def test_weekly_report_date_boundaries(self):
+        servis=GoalService(GoalRepository())
+        tarihler=[
+            ("R010",date(2026,11,30)),
+            ("R011",date(2026,12,1)),
+            ("R012",date(2026,12,7)),
+            ("R013",date(2026,12,8)),
+        ]
+        for goal_id,baslangic in tarihler:
+            servis.create_goal("step",goal_id,"Gizem",8000,baslangic,step_length=0.65,)
+        rapor=servis.weekly_report("Gizem",date(2026,12,1))
+        kimlikler=[kayit["goal_id"] for kayit in rapor["goals"]]
+        self.assertCountEqual(kimlikler,["R011","R012"])
+        self.assertEqual(rapor["total_goals"],2)
+        self.assertEqual(rapor["status_counts"]["active"],2)
+    #Tarih türünde olmayan hafta başlangıçlarının rededildiğini kontrol eder.
+    def test_weekly_report_rejects_invalid_dates(self):
+        servis=GoalService(GoalRepository())
+        for gecersiz in ("2026-12-01",2026,None,True):
+            with self.subTest(week_start=gecersiz):
+                with self.assertRaises(TypeError):
+                    servis.weekly_report("Gizem",gecersiz)
     
                  
                   
