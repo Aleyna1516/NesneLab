@@ -1,5 +1,12 @@
+from datetime import datetime
+from typing import Callable, List, Optional
+
 from app.module_2.base import MeasurementBase
-from app.module_2.exceptions import InvalidMeasurementValueError
+from app.module_2.exceptions import (
+    DeviceNotPairedError,
+    InvalidMeasurementValueError,
+)
+from app.module_2.repository import MeasurementRepository
 
 
 # Adim sayisi olcumlerini yoneten alt sinif.
@@ -368,3 +375,128 @@ class SleepMeasurement(MeasurementBase):
             target_hours=data.get("target_hours", cls.DEFAULT_TARGET_HOURS),
             status=data.get("status", "raw"),
         )
+
+# Olcum kayit, dogrulama, arsivleme ve analiz is kurallarini yoneten servis sinifi.
+class MeasurementService:
+    # Servisi repository ve istege bagli cihaz eslesme kontrolcusu ile baslatir.
+    def __init__(
+        self,
+        repository: MeasurementRepository,
+        device_checker: Optional[Callable[[str], bool]] = None,
+    ) -> None:
+        if not isinstance(repository, MeasurementRepository):
+            raise InvalidMeasurementValueError("Gecerli bir MeasurementRepository verilmelidir.")
+        self._repository = repository
+        self._device_checker = device_checker
+
+    # Cihazin eslesmis olup olmadigini kontrol eder.
+    def _ensure_device_is_paired(self, device_id: str) -> None:
+        if self._device_checker is not None and not self._device_checker(device_id):
+            raise DeviceNotPairedError(f"Cihaz eslesmemis veya aktif degil: {device_id}")
+
+    # Hazir bir olcum nesnesini cihaz kontrolunden gecirerek depoya kaydeder.
+    def record_measurement(self, measurement: MeasurementBase) -> MeasurementBase:
+        if not isinstance(measurement, MeasurementBase):
+            raise InvalidMeasurementValueError("Sadece MeasurementBase nesneleri kaydedilebilir.")
+        self._ensure_device_is_paired(measurement.device_id)
+        return self._repository.add(measurement)
+
+    # Yeni bir adim olcumu olusturur ve depoya kaydeder.
+    def create_step_measurement(
+        self,
+        measurement_id: str,
+        device_id: str,
+        value: float,
+        recorded_at,
+        step_goal: int = 10000,
+        stride_length_m: float = StepMeasurement.DEFAULT_STRIDE_LENGTH_M,
+    ) -> StepMeasurement:
+        measurement = StepMeasurement(
+            measurement_id=measurement_id,
+            device_id=device_id,
+            value=value,
+            recorded_at=recorded_at,
+            step_goal=step_goal,
+            stride_length_m=stride_length_m,
+        )
+        return self.record_measurement(measurement)
+
+    # Yeni bir nabiz olcumu olusturur ve depoya kaydeder.
+    def create_heart_rate_measurement(
+        self,
+        measurement_id: str,
+        device_id: str,
+        value: float,
+        recorded_at,
+        resting_heart_rate: float = HeartRateMeasurement.DEFAULT_RESTING_HR,
+        user_age: int = HeartRateMeasurement.DEFAULT_AGE,
+    ) -> HeartRateMeasurement:
+        measurement = HeartRateMeasurement(
+            measurement_id=measurement_id,
+            device_id=device_id,
+            value=value,
+            recorded_at=recorded_at,
+            resting_heart_rate=resting_heart_rate,
+            user_age=user_age,
+        )
+        return self.record_measurement(measurement)
+
+    # Yeni bir uyku olcumu olusturur ve depoya kaydeder.
+    def create_sleep_measurement(
+        self,
+        measurement_id: str,
+        device_id: str,
+        value: float,
+        recorded_at,
+        sleep_stage: str = "deep",
+        target_hours: float = SleepMeasurement.DEFAULT_TARGET_HOURS,
+    ) -> SleepMeasurement:
+        measurement = SleepMeasurement(
+            measurement_id=measurement_id,
+            device_id=device_id,
+            value=value,
+            recorded_at=recorded_at,
+            sleep_stage=sleep_stage,
+            target_hours=target_hours,
+        )
+        return self.record_measurement(measurement)
+
+    # Olcumu kendi kuralina gore dogrular veya reddeder.
+    def validate_measurement(self, measurement_id: str) -> MeasurementBase:
+        measurement = self._repository.get_by_id(measurement_id)
+        if measurement.validate_value():
+            measurement.mark_validated()
+        else:
+            measurement.mark_rejected()
+        return self._repository.update(measurement)
+
+    # Olcumu dogrudan reddedilmis olarak isaretler.
+    def reject_measurement(self, measurement_id: str) -> MeasurementBase:
+        measurement = self._repository.get_by_id(measurement_id)
+        measurement.mark_rejected()
+        return self._repository.update(measurement)
+
+    # Belirli bir olcumu arsivler.
+    def archive_measurement(self, measurement_id: str) -> MeasurementBase:
+        measurement = self._repository.get_by_id(measurement_id)
+        measurement.archive()
+        return self._repository.update(measurement)
+
+    # Verilen tarihten onceki dogrulanmis veya reddedilmis olcumleri arsivler.
+    def archive_old_measurements(self, before_date) -> int:
+        cutoff = MeasurementBase.parse_timestamp(before_date)
+        archived_count = 0
+        for measurement in self._repository.get_all():
+            if measurement.recorded_at < cutoff and measurement.status in ("validated", "rejected"):
+                measurement.archive()
+                self._repository.update(measurement)
+                archived_count += 1
+        return archived_count
+
+    # ID ile tek bir olcum kaydini getirir.
+    def get_measurement(self, measurement_id: str) -> MeasurementBase:
+        return self._repository.get_by_id(measurement_id)
+
+    # ID ile bir olcum kaydini depodan siler.
+    def delete_measurement(self, measurement_id: str) -> MeasurementBase:
+        return self._repository.delete(measurement_id)
