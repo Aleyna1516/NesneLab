@@ -236,7 +236,59 @@ class TestGoalService(unittest.TestCase):
             with self.subTest(week_start=gecersiz):
                 with self.assertRaises(TypeError):
                     servis.weekly_report("Gizem",gecersiz)
-    
+    # Duraklatılmış hedefin ilerlemesini ve depodaki kaydını koruduğunu kontrol eder.
+    def test_service_pause_preserves_progress(self):
+        servis=GoalService(GoalRepository())
+        hedef=servis.create_goal("step","S010","Gizem",8000,date(2026,12,5),step_length=0.65)
+        servis.update_progress("S010",2000)
+        sonuc=servis.pause_goal("S010")
+        self.assertIs(sonuc,hedef)
+        self.assertEqual(hedef.status,"paused")
+        with self.assertRaises(ValueError):
+            servis.update_progress("S010",3000)
+        self.assertEqual(hedef.current_value,2000)
+        self.assertIs(servis.get_goal("S010"),hedef)
+    #Sürdürülen uyku hedefinin yeniden güncellenebildiğini kontrol eder.
+    def test_service_resume_allows_update(self):
+        servis=GoalService(GoalRepository())
+        hedef=servis.create_goal("sleep","S011","Gizem",8,date(2026,12,5),bedtime=time(23,30),)
+        servis.update_progress("S011",6)
+        servis.pause_goal("S011")
+        sonuc=servis.resume_goal("S011")
+        self.assertIs(sonuc,hedef)
+        self.assertEqual(hedef.current_value,6)
+        self.assertEqual(hedef.status,"active")
+        servis.update_progress("S011",8)
+        self.assertEqual(hedef.current_value,8)
+        self.assertEqual(hedef.status,"achieved")
+    #Silinen hedefin kullanıcı listesinden ve haftalık rapordan çıktığını kontrol eder.
+    def test_service_remove_updates_lists_and_report(self):
+        servis=GoalService(GoalRepository())
+        for goal_id in ("S012","S013",):
+            servis.create_goal("step",goal_id,"Gizem",8000,date(2026,12,5),step_length=0.65)
+        hedef=servis.get_goal("S012")
+        silinen=servis.remove_goal("S012")
+        self.assertIs(silinen,hedef)
+        with self.assertRaises(KeyError):
+            servis.get_goal("S012")
+        kalan=servis.get_goal("S013")
+        self.assertEqual(servis.list_user_goals("Gizem"),[kalan])
+        rapor=servis.weekly_report("Gizem",date(2026,12,1))
+        self.assertEqual(rapor["total_goals"],1)
+        self.assertEqual(rapor["goals"][0]["goal_id"],"S013")
+        self.assertEqual(rapor["status_counts"]["active"],1)
+    # Tamamlanan hedefin duraklatılmadığını ve sürdürülemediğini konrtol eder.
+    def test_service_rejects_chabges_to_achieved_status(self):
+        servis=GoalService(GoalRepository())
+        hedef=servis.create_goal("activity","S014","Gizem",30,date(2026,12,5),activity_type="yürüyüş")
+        servis.update_progress("S014",30)
+        with self.assertRaises(ValueError):
+            servis.pause_goal("S014")
+        with self.assertRaises(ValueError):
+            servis.resume_goal("S014")
+        self.assertEqual(hedef.status,"achieved")
+        self.assertEqual(hedef.current_value,30)
+
                  
                   
 
