@@ -155,5 +155,68 @@ class TestDeviceService(unittest.TestCase):
     def test_pair_invalid_object(self):
         with self.assertRaises(TypeError):
             self._service.pair_device("W-201")
+    # Cihazın durumunun servis üzerinden güncellendiğini kontrol eder
+    def test_update_status(self):
+        syncing_band = FitnessBand("B-210", "Aleyna", "Fitbit", 64, "offline", False)
+        self._service.pair_device(syncing_band)
+        self._service.update_status("B-210", "syncing")
+        self.assertEqual(syncing_band.status, "syncing")
+    # Geçersiz durum verilince hata oluştuğunu ve eski durumun korunduğunu kontrol eder
+    def test_update_status_invalid(self):
+        safe_ring = SmartRing("R-211", "Zeynep", "Galaxy Ring", 90, "offline", 11)
+        self._service.pair_device(safe_ring)
+        with self.assertRaises(ValueError):
+            self._service.update_status("R-211", "ofline")
+        self.assertEqual(safe_ring.status, "paired")
+    # Cihazın pil seviyesinin servis üzerinden güncellenebilmesi kontrol eder
+    def test_update_battery(self):
+        charging_watch = SmartWatch("W-220", "Selin", "Garmin", 20, "offline", "e-ink")
+        self._service.pair_device(charging_watch)
+        self._service.update_battery("W-220", 85)
+        self.assertEqual(charging_watch.battery_level, 85)
+    # Geçersiz pil değerinde hata oluştuğunu ve eski değerin korunduğunu kontrol eder
+    def test_update_battery_invalid(self):
+        stable_watch = SmartWatch("W-221", "Elif", "Apple Watch", 55, "offline", "LCD")
+        self._service.pair_device(stable_watch)
+        with self.assertRaises(ValueError):
+            self._service.update_battery("W-221", 150)
+        with self.assertRaises(TypeError):
+            self._service.update_battery("W-221", "50")
+        self.assertEqual(stable_watch.battery_level, 55)
+    # Olmayan cihazın durumu ve pili değiştirme kontrolü
+    def test_update_not_found(self):
+        with self.assertRaises(LookupError):
+            self._service.update_status("Yok", "syncing")
+        with self.assertRaises(LookupError):
+            self._service.update_battery("Yok", 50)
+    # Geçersiz veya boş repository verildiğinde hata vermesini test eder
+    def test_service_invalid_repository(self):
+        with self.assertRaises(ValueError):
+            DeviceService(None)
+        with self.assertRaises(TypeError):
+            DeviceService("geçersiz")
+    # Servis üzerinden kullanıcıya ait cihazların listelenmesini test eder
+    def test_get_devices_by_owner(self):
+        watch = SmartWatch("W-230", "Aleyna", "Galaxy Watch", 80, "offline", "AMOLED")
+        band = FitnessBand("B-230", "Aleyna", "Mi band", 55, "offline", True)
+        ring = SmartRing("R-230", "Deniz", "Oura Ring", 70, "offline", 8)
+        self._service.pair_device(watch)
+        self._service.pair_device(band)
+        self._service.pair_device(ring)
+        aleyna_devices = self._service.get_devices_by_owner("Aleyna")
+        self.assertEqual(len(aleyna_devices), 2)
+    # Düşük pilli cihazların varsayılan ve özel eşikle filtrelenmesini test eder
+    def test_get_low_battery_devices(self):
+        low_watch = SmartWatch("W-231", "Can", "Galaxy Watch", 15, "offline", "AMOLED")
+        full_band = FitnessBand("B-231", "Ece", "Mi Band", 80, "offline", True)
+        self._service.pair_device(low_watch)
+        self._service.pair_device(full_band)
+        low_defauld = self._service.get_low_battery_devices()
+        self.assertEqual(len(low_defauld), 1)
+        self.assertIs(low_defauld[0], low_watch)
+        low_custom = self._service.get_low_battery_devices(85)
+        self.assertEqual(len(low_custom), 2)
+        with self.assertRaises(ValueError): 
+            self._service.get_low_battery_devices(-5)
 if __name__ == "__main__":
     unittest.main()
