@@ -2,6 +2,9 @@ class AlertRepository:
     def __init__(self):
         self.alerts = []
     def add_alert(self,alert):
+        for i in self.alerts:
+            if i.alert_id==alert.alert_id:
+                raise ValueError("Bu ıd ile kayıtlı bir uyarız zaten mevcut")
         self.alerts.append(alert)
     def delete_alert(self,alert_id):
         for alert in self.alerts:
@@ -35,123 +38,29 @@ class AlertRepository:
     def get_all_alerts(self):
         if not self.alerts:
             raise ValueError("Sistemde kayıtlı uyarı bulunamadı")
-        return self.alerts
+        return self.alerts.copy()
     def update_status(self,alert_id,new_status):
         alert=self.get_by_id(alert_id)
         alert.status=new_status
-    def get_alerts_by_status(self,status):
-        status_alerts=[]
-        for alert in self.alerts:
-            if alert.status==status:
-                status_alerts.append(alert)
-        if not status_alerts:
-            raise ValueError("Belirli bir duruma sahip uyarı yok")
-        return status_alerts
-    def get_alerts_by_date(self,date):
-        date_alerts=[]
-        for alert in self.alerts:
-            if alert.created_at==date:
-                date_alerts.append(alert)
-        if not date_alerts:
-            raise ValueError("Belirtilen tarihte kayıt bulunamadı")
-        return date_alerts
-    def get_alerts_by_date_range(self,start_date,end_date):
-        date_alerts=[]
-        if end_date<start_date:
-            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
-        for alert in self.alerts:
-            if start_date<=alert.created_at<=end_date:
-                date_alerts.append(alert)
-        if not date_alerts:
-            raise ValueError("Belirtilen tarih aralığında kayıt bulunumadıı")
-        return date_alerts
-    def get_alerts_by_owner_and_status(self,name,status):
-        owner_and_status_alert=[]
-        for alert in self.alerts:
-            if alert.owner_name==name and alert.status==status:
-                owner_and_status_alert.append(alert)
-        if not owner_and_status_alert:
-            raise ValueError("Belirtilen kullanıcıya ve duruma ait uyarı bulunamadı.")
-        return owner_and_status_alert
-    def get_alerts_by_priority_and_status(self,priority,status):
-        priority_and_status_alerts=[]
-        for alert in self.alerts:
-            if alert.priority==priority and alert.status==status:
-                priority_and_status_alerts.append(alert)
-        if not priority_and_status_alerts:
-            raise ValueError("Belirtilen öncelik ve duruma uygun uyarı bulunamadı.")
-        return priority_and_status_alerts
-    def get_alerts_by_owner_and_priority(self,name,priority):
-        owner_and_priority_alert=[]
-        for alert in self.alerts:
-            if alert.owner_name==name and alert.priority==priority:
-                owner_and_priority_alert.append(alert)
-        if not owner_and_priority_alert:
-            raise ValueError("Belirtilen kullanıcıya ve önceliğe uygun uyarı bulunamadı.")
-        return owner_and_priority_alert
-    def get_alerts_by_owner_and_date(self,name,date):
-        owner_and_date_alerts=[]
-        for alert in self.alerts:
-            if alert.owner_name==name and alert.created_at==date:
-                owner_and_date_alerts.append(alert)
-        if not owner_and_date_alerts:
-            raise ValueError("Belirtilen kullanıcı ve tarihe uygun uyarı bulunamadı")
-        return owner_and_date_alerts
-    def get_alerts_by_owner_and_date_range(self,name,start_date,end_date):
-        owner_and_date_range_alerts=[]
-        if end_date<start_date:
-            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
-        for alert in self.alerts:
-            if alert.owner_name==name and start_date<=alert.created_at<=end_date:
-                owner_and_date_range_alerts.append(alert)
-        if not owner_and_date_range_alerts:
-            raise ValueError("Belirtilen kullanıcı ve tarih aralığına göre uygun uyarı bulunamadı")
-        return owner_and_date_range_alerts
-    def get_alerts_by_owner_and_priority_and_status(self,name,priority,status):
-        owner_priority_status_alerts=[]
-        for alert in self.alerts:
-            if alert.owner_name==name and alert.priority==priority and alert.status==status:
-                owner_priority_status_alerts.append(alert)
-        if not owner_priority_status_alerts:
-            raise ValueError("Belirtilen kullanıcı, öncelik ve duruma uygun uyarı bulunamadı.")
-        return owner_priority_status_alerts
-    def get_alerts_by_priority_and_date_range(self,priority,start_date,end_date):
-        priority_date_range_alerts=[]
-        if end_date<start_date:
-            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
-        for alert in self.alerts:
-            if alert.priority==priority and start_date<=alert.created_at<=end_date:
-                priority_date_range_alerts.append(alert)
-        if not priority_date_range_alerts:
-            raise ValueError("Belirtilen öncelik ve tarih aralığına uygun uyarı bulunamadı.")
-        return priority_date_range_alerts
-    def get_alerts_by_status_and_date_range(self,status,start_date,end_date):
-        status_date_range_alerts=[]
-        if end_date<start_date:
-            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
-        for alert in self.alerts:
-            if alert.status==status and start_date<=alert.created_at<=end_date:
-                status_date_range_alerts.append(alert)
-        if not status_date_range_alerts:
-            raise ValueError("Belirtilen durum ve tarih aralığına uygun uyarı bulunamadı")
-        return status_date_range_alerts
-    def get_alerts_by_owner_and_status_and_date_range(self,name,status,start_date,end_date):
-        owner_status_date_range_alerts=[]
-        if end_date<start_date:
-            raise ValueError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
-        for alert in self.alerts:
-            if alert.owner_name==name and alert.status==status and start_date<=alert.created_at<=end_date:
-                owner_status_date_range_alerts.append(alert)
-        if not owner_status_date_range_alerts:
-            raise ValueError("Belirtilen kullanıcı, durum ve tarih aralığına uygun uyarı bulunamadı.")
-        return owner_status_date_range_alerts
     
-        
 class AlertService:
     def __init__(self,repository):
         self.repository=repository
     def create_alert(self,alert):
+        try:
+            user_alerts=self.repository.get_by_user(alert.owner_name)
+        except ValueError :
+            self.repository.add_alert(alert)
+            return alert 
+        for existing_alert in user_alerts:
+            if (existing_alert.get_alert_type()==alert.get_alert_type()
+                and existing_alert.message==alert.message
+                and existing_alert.get_alert_details()==alert.get_alert_details()
+                and existing_alert.priority==alert.priority
+                and existing_alert.status in ("New","Seen")):
+                return existing_alert
         self.repository.add_alert(alert)
+        return alert
     def delete_alert(self,alert_id):
         self.repository.delete_alert(alert_id)
     def get_alert(self,alert_id):
@@ -160,40 +69,28 @@ class AlertService:
         return self.repository.get_by_user(name)
     def get_priority_alerts(self,priority):
         return self.repository.get_by_priority(priority)
+    def get_alerts_sorted_by_priority(self):
+        alerts=self.repository.get_all_alerts()
+        priority_order={
+            "Critical":4,
+            "High":3, 
+            "Medium":2, 
+            "Low":1}
+        sorted_alerts=sorted(alerts,key=lambda alert: priority_order[alert.priority], reverse=True)
+        return sorted_alerts
     def get_all_alerts(self):
         return self.repository.get_all_alerts()
     def update_status(self,alert_id,new_status):
+        alert=self.get_alert(alert_id)
+        if alert.status=="Dismissed" and new_status.strip().title()!="Dismissed":
+            raise ValueError("Kapatılmış uyarı tekrar açılmaz.")
         self.repository.update_status(alert_id,new_status)
-    def get_alerts_by_status(self,status):
-        return self.repository.get_alerts_by_status(status)
-    def get_alerts_by_date(self,date):
-        return self.repository.get_alerts_by_date(date)
-    def get_alerts_by_date_range(self,start_date,end_date):
-        return self.repository.get_alerts_by_date_range(start_date,end_date)
-    def get_alerts_by_owner_and_status(self,name,status):
-        return self.repository.get_alerts_by_owner_and_status(name,status)
-    def get_alerts_by_priority_and_status(self,priority,status):
-        return self.repository.get_alerts_by_priority_and_status(priority,status)
-    def get_alerts_by_owner_and_priority(self,name,priority):
-        return self.repository.get_alerts_by_owner_and_priority(name,priority)
-    def get_alerts_by_owner_and_date(self,name,date):
-        return self.repository.get_alerts_by_owner_and_date(name,date)
-    def get_alerts_by_owner_and_date_range(self,name,start_date,end_date):
-        return self.repository.get_alerts_by_owner_and_date_range(name,start_date,end_date)
-    def get_alerts_by_owner_and_priority_and_status(self,name,priority,status):
-        return self.repository.get_alerts_by_owner_and_priority_and_status(name,priority,status)
-    def get_alerts_by_priority_and_date_range(self,priority,start_date,end_date):
-        return self.repository.get_alerts_by_priority_and_date_range(priority,start_date,end_date)
-    def get_alerts_by_status_and_date_range(self,status,start_date,end_date):
-        return self.repository.get_alerts_by_status_and_date_range(status,start_date,end_date)
-    def get_alerts_by_owner_and_status_and_date_range(self,name,status,start_date,end_date):
-        return self.repository.get_alerts_by_owner_and_status_and_date_range(name,status,start_date,end_date)
     
 class AlertController:
     def __init__(self,service):
         self.service=service
     def create_alert(self,alert):
-        self.service.create_alert(alert)   
+        return self.service.create_alert(alert)   
     def delete_alert(self,alert_id):
         self.service.delete_alert(alert_id)
     def get_alert(self,alert_id):
@@ -202,31 +99,9 @@ class AlertController:
         return self.service.get_user_alerts(name)
     def get_priority_alerts(self,priority):
         return self.service.get_priority_alerts(priority)
+    def get_alerts_sorted_by_priority(self):
+        return self.service.get_alerts_sorted_by_priority()
     def get_all_alerts(self):
         return self.service.get_all_alerts() 
     def update_status(self,alert_id,new_status):
         self.service.update_status(alert_id,new_status)
-    def get_alerts_by_status(self,status):
-        return self.service.get_alerts_by_status(status)
-    def get_alerts_by_date(self,date):
-        return self.service.get_alerts_by_date(date)
-    def get_alerts_by_date_range(self,start_date,end_date):
-        return self.service.get_alerts_by_date_range(start_date,end_date)
-    def get_alerts_by_owner_and_status(self,name,status):
-        return self.service.get_alerts_by_owner_and_status(name,status)
-    def get_alerts_by_priority_and_status(self,priority,status):
-        return self.service.get_alerts_by_priority_and_status(priority,status)
-    def get_alerts_by_owner_and_priority(self,name,priority):
-        return self.service.get_alerts_by_owner_and_priority(name,priority)
-    def get_alerts_by_owner_and_date(self,name,date):
-        return self.service.get_alerts_by_owner_and_date(name,date)
-    def get_alerts_by_owner_and_date_range(self,name,start_date,end_date):
-        return self.service.get_alerts_by_owner_and_date_range(name,start_date,end_date)
-    def get_alerts_by_owner_and_priority_and_status(self,name,priority,status):
-        return self.service.get_alerts_by_owner_and_priority_and_status(name,priority,status)
-    def get_alerts_by_priority_and_date_range(self,priority,start_date,end_date):
-        return self.service.get_alerts_by_priority_and_date_range(priority,start_date,end_date)
-    def get_alerts_by_status_and_date_range(self,status,start_date,end_date):
-        return self.service.get_alerts_by_status_and_date_range(status,start_date,end_date)
-    def get_alerts_by_owner_and_status_and_date_range(self,name,status,start_date,end_date):
-        return self.service.get_alerts_by_owner_and_status_and_date_range(name,status,start_date,end_date)

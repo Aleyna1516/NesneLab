@@ -64,7 +64,9 @@ try:
     print(controller.get_priority_alerts("Very High"))
 except ValueError as l:
     print("Hata:",l)
-
+print("Önceliğe göre sıralama:")
+for alert in controller.get_alerts_sorted_by_priority():
+    print(f"{alert.priority} - {alert.owner_name}")
 controller.delete_alert(2)
 
 for alert in controller.get_all_alerts():
@@ -89,123 +91,15 @@ try:
     print(controller.update_status(1,"Waiting"))
 except ValueError as a:
     print("Hata:" ,a)
-    
-try:
-    print(controller.get_alerts_by_status("Seen"))
-except ValueError as b:
-    print("Hata:",b)
+
+print("\n~~~~~~~~~~DURUM YÖNETİMİ~~~~~~~~~~")
+controller.update_status(1,"Seen")
+print("Güncel durum:",controller.get_alert(1).status)
+controller.update_status(1,"Dismissed")
+print("Güncel durum:",controller.get_alert(1).status)
 
 try:
-    print(controller.get_alerts_by_status("Waating"))
-except ValueError as c:
-    print("Hata:" ,c)
-
-try:
-    print(controller.get_alerts_by_date(datetime(2026,12,1)))
-except ValueError as d:
-    print("Hata:", d)
-
-try:
-    print(controller.get_alerts_by_date(datetime(2025,1,1)))
-except ValueError as e:
-    print("Hata:" ,e)
-
-try:
-    print(controller.get_alerts_by_date_range((datetime(2026,1,1)),(datetime(2026,12,31))))
-except ValueError as f:
-    print("Hata:",f)
-
-try:
-    print(controller.get_alerts_by_date_range((datetime(2024,1,1)),(datetime(2024,12,31)))) 
-except ValueError as g:
-    print("Hata:" ,g) 
-
-try:
-    print(controller.get_alerts_by_owner_and_status("Ayşe","Resolved"))
-except ValueError as h:
-    print("Hata:", h)
-
-try:
-    print(controller.get_alerts_by_owner_and_status("Ayşe","Seen"))
-except ValueError as p:
-    print("Hata:", p)
-
-try:
-    print(controller.get_alerts_by_priority_and_status("High","Resolved"))
-except ValueError as i :
-    print("Hata:",i)
-
-try:
-    print(controller.get_alerts_by_priority_and_status("Low","Resolwed"))
-except ValueError as j:
-    print("Hata:",j)
-
-try:
-    print(controller.get_alerts_by_owner_and_priority("Yıldız","Low"))
-except ValueError as k:
-    print("Hata:",k)
-
-try:
-    print(controller.get_alerts_by_owner_and_priority("Yıldız","High"))
-except ValueError as l:
-    print("Hata:" ,l)
-
-try:
-    print(controller.get_alerts_by_owner_and_date("Ayşe",(datetime(2026,12,1))))
-except ValueError as m:
-    print("Hata:" ,m)
-
-try:
-    print(controller.get_alerts_by_owner_and_date("Ayşe",(datetime(2026,12,3))))
-except ValueError as n:
-    print("Hata:",n)
-
-try:
-    print(controller.get_alerts_by_owner_and_date_range("Ayşe",(datetime(2026,1,1)),(datetime(2026,12,31))))
-except ValueError as o:
-    print("Hata:" ,o)
-
-try:
-    print(controller.get_alerts_by_owner_and_date_range("Ayşe",(datetime(2025,1,1)),(datetime(2025,12,31))))
-except ValueError as d:
-    print("Hata:",d)
-
-try:
-    print(controller.get_alerts_by_owner_and_priority_and_status("Ayşe","High","Resolved"))
-except ValueError as z:
-    print("Hata:" ,z)
-
-try:
-    print(controller.get_alerts_by_owner_and_priority_and_status("Ayşe","Low","Seen"))
-except ValueError as s:
-    print("Hata:",s)
-
-try:
-    print(controller.get_alerts_by_priority_and_date_range("High",(datetime(2026,1,1)),(datetime(2026,12,31))))
-except ValueError as q:
-    print("Hata:",q)
-
-try:
-    print(controller.get_alerts_by_priority_and_date_range("Medium",(datetime(2026,1,1)),(datetime(2026,12,31))))
-except ValueError as t:
-    print("Hata:",t)
-
-try:
-    print(controller.get_alerts_by_status_and_date_range("Dismissed",(datetime(2023,1,1)),(datetime(2023,12,31))))
-except ValueError as r:
-    print("Hata:",r)
-
-try:
-    print(controller.get_alerts_by_status_and_date_range("Dismissed",(datetime(2025,1,1)),(datetime(2025,12,31))))
+    controller.update_status(3,"New")
 except ValueError as e:
     print("Hata:",e)
-
-try:
-    print(controller.get_alerts_by_owner_and_status_and_date_range("Yıldız","Dismissed",(datetime(2023,1,1)),(datetime(2023,12,31))))
-except ValueError as w:
-    print("Hata:" ,w)
-
-try:
-    print(controller.get_alerts_by_owner_and_status_and_date_range("Ecrin","Dismissed",(datetime(2023,1,1)),(datetime(2023,12,31))))
-except ValueError as u:
-    print("Hata:" ,u)
+    

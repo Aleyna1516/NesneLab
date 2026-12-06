@@ -51,8 +51,8 @@ class AbnormalValueAlert(AlertBase):
         return self._measured_value
     @measured_value.setter
     def measured_value(self,value):
-        if not isinstance(value,(int,float)) or isinstance(value,bool) or value<=0:
-            raise ValueError("Ölçülen değer pozitif sayı olmalıdır")    
+        if not isinstance(value,(int,float)) or isinstance(value,bool):
+            raise ValueError("Ölçülen değer sayı olmalıdır")    
         self._measured_value=value
     def get_alert_type(self):
         return "Anormal Değerler Uyarısı"
