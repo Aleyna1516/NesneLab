@@ -288,6 +288,54 @@ class TestGoalService(unittest.TestCase):
             servis.resume_goal("S014")
         self.assertEqual(hedef.status,"achieved")
         self.assertEqual(hedef.current_value,30)
+    # Farklı hedef türlerinin ilerleme ve durumlarıyla geri oluşturulduğunu kontrol eder.
+    def test_export_and_restore_different_goal_types(self):
+        servis=GoalService(GoalRepository())
+        adim=servis.create_goal("step","T001","Gizem",8000,date(2026,12,6),step_length=0.65,)
+        uyku=servis.create_goal("sleep","T002","Gizem",8,date(2026,12,6),bedtime=time(23,30),)
+        aktivite=servis.create_goal("activity","T003","Aleyna",30,date(2026,12,6),activity_type="yürüyüş")
+        servis.update_progress("T001",8000)
+        servis.update_progress("T002",7.5)
+        servis.pause_goal("T002")
+        servis.update_progress("T003",20)
+        kayitlar=servis.export_records()
+        yeni=GoalService.from_records(kayitlar)
+        for hedef in (adim,uyku,aktivite):
+            with self.subTest(goal_id=hedef.goal_id):
+                kopya=yeni.get_goal(hedef.goal_id)
+                self.assertIsNot(kopya,hedef)
+                self.assertIs(type(kopya),type(hedef))
+                self.assertEqual(
+                    GoalService.goal_to_dict(kopya),
+                    GoalService.goal_to_dict(hedef),
+                )
+        self.assertEqual(yeni.get_goal("T002").bedtime,time(23,30))
+        yeni.resume_goal("T002")
+        yeni.update_progress("T002",8)
+        self.assertEqual(uyku.current_value,7.5)
+        self.assertEqual(uyku.status,"paused")
+    #Dışarı verilen kayıtların değiştirilmesinin asıl hedefi etkilemediğini kontrol eder
+    def test_exported_records_are_indepented(self):
+        servis=GoalService(GoalRepository())
+        hedef=servis.create_goal("activity","T004","Gizem",30,date(2026,12,6),activity_type="yürüyüş")
+        kayitlar=servis.export_records()
+        kayitlar[0]["owner_name"]="Aleyna"
+        kayitlar[0]["details"]["activity_type"]="koşu"
+        self.assertEqual(hedef.owner_name,"Gizem")
+        self.assertEqual(hedef.activity_type,"yürüyüş")
+    # Aynı kimlikli kayıtların içe aktarımda reddedildiğini kontrol eder.
+    def test_import_rejects_duplicate_ids(self):
+        hedef=DailyStepGoal("T005","Gizem",8000,date(2026,12,6),0.65,)
+        kayit=GoalService.goal_to_dict(hedef)
+        with self.assertRaises(ValueError):
+            GoalService.from_records([kayit,kayit])
+    # İlerlemeyle uyuşmayan tamamlama durumunun reddedildiğini kontrol eder.
+    def test_import_rejects_inconsistent_status(self):
+        hedef=DailyStepGoal("T006","Gizem",8000,date(2026,12,6),0.65,)
+        kayit=GoalService.goal_to_dict(hedef)
+        kayit["status"]="achieved"
+        with self.assertRaises(ValueError):
+            GoalService.goal_from_dict(kayit)
 
                  
                   

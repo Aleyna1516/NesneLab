@@ -181,7 +181,87 @@ class GoalService:
             }
     
 
+    # Hedefin türünü ve mevcut bilgilerini taşınabilir bir sözlüğe dönüştürür.
+    @staticmethod
+    def goal_to_dict(goal):
+        if not isinstance(goal,GoalBase):
+            raise TypeError("Geçerli bir hedef nesnesi verilmelidir.")
+        if isinstance(goal,DailyStepGoal):
+            goal_type="step"
+            details={"step_length":goal.step_length}
+        elif isinstance(goal,SleepDurationGoal):
+            goal_type="sleep"
+            details={"bedtime":goal.bedtime.isoformat()}
+        elif isinstance(goal,ActiveMinutesGoal):
+            goal_type="activity"
+            details={"activity_type": goal.activity_type}
+        else:
+            raise TypeError("Desteklenmeyen hedef sınıfı.")
+        return{
+            "goal_type":goal_type,
+            "goal_id":goal.goal_id,
+            "owner_name":goal.owner_name,
+            "target_value":goal.target_value,
+            "start_date":goal.start_date.isoformat(),
+            "current_value":goal.current_value,
+            "status":goal.status,
+            "details":details,
+        }
+    # Sözlükteki bilgileri doğrulayarak bağımsız bir hedef nesnesi oluşturur.
+    @staticmethod
+    def goal_from_dict(record):
+        if not isinstance(record,dict):
+            raise TypeError("Hedef kaydı sözlük olmalıdır.")
+        required={
+            "goal_type","goal_id","owner_name","target_value","start_date","current_value","status","details",
+        }
+        if set(record) != required:
+            raise ValueError("Hedef kaydının alanları eksik veya fazla.")
+        if not isinstance(record["details"],dict):
+            raise TypeError("Hedef ayrıntıları sözlük olmalıdır.")
+        if not isinstance(record["start_date"],str):
+            raise TypeError("Başlangıç tarihi metin olmalıdır.")
+        if record["status"] not in ("active","achieved","paused"):
+            raise ValueError("Aktarım için desteklenmeyen hedef durumu.")
+        details=dict(record["details"])
+        if record["goal_type"] == "sleep":
+            if not isinstance(details.get("bedtime"),str):
+                raise TypeError("Aktarılan yatış saati metin olmalıdır.")
+            details["bedtime"] = time.fromisoformat(details["bedtime"])
+        servis=GoalService(GoalRepository())
+        goal=servis.create_goal(
+            record["goal_type"],
+            record["goal_id"],
+            record["owner_name"],
+            record["target_value"],
+            date.fromisoformat(record["start_date"]),
+            **details,
+        )
+        goal.update_progress(record["current_value"])
+        if record["status"] == "paused":
+            goal.pause()
+        if goal.status != record["status"]:
+            raise ValueError("Hedef durumu ile ilerleme değeri uyuşmuyor.")
+        return goal
+    # Depodaki bütün hedeflerin bağımsız sözlük kayıtlarını döndürür.
+    def export_records(self):
+        return[
+            self.goal_to_dict(goal)
+            for goal in self._repository.list_all()
+        ]
+    # Aktarılan kayıtlardan yeni deposuyla birlikte bir servis oluşturur.
+    @classmethod
+    def from_records(cls,records):
+        if not isinstance(records,list):
+            raise TypeError("Hedef kayıtları liste olmalıdır.")
+        repository=GoalRepository()
+        for record in records:
+            repository.add(cls.goal_from_dict(record))
+        return cls(repository)
     
+
+
+
 
 
 
