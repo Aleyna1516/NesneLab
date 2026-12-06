@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import Callable, List, Optional
+from datetime import datetime, timedelta
+from typing import Callable, Dict, List, Optional, Type
 
 from app.module_2.base import MeasurementBase
 from app.module_2.exceptions import (
@@ -500,3 +500,97 @@ class MeasurementService:
     # ID ile bir olcum kaydini depodan siler.
     def delete_measurement(self, measurement_id: str) -> MeasurementBase:
         return self._repository.delete(measurement_id)
+
+    # Belirli bir cihaza ait tum olcumleri listeler.
+    def list_by_device(self, device_id: str) -> List[MeasurementBase]:
+        return self._repository.filter_by_device(device_id)
+
+    # Tarih araligina ve istege bagli cihaza gore olcumleri listeler.
+    def list_by_date_range(
+        self,
+        start_date,
+        end_date,
+        device_id: Optional[str] = None,
+    ) -> List[MeasurementBase]:
+        records = self._repository.filter_by_date_range(start_date, end_date)
+        if device_id is not None:
+            target = device_id.strip()
+            records = [m for m in records if m.device_id == target]
+        return records
+
+    # Belirli bir gun icin dogrulanmis olcumlerin ozet raporunu uretir.
+    def generate_daily_summary(self, target_date, device_id: Optional[str] = None) -> dict:
+        day_dt = MeasurementBase.parse_timestamp(target_date)
+        start_of_day = day_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = day_dt.replace(hour=23, minute=59, second=59, microsecond=999999)
+        records = self.list_by_date_range(start_of_day, end_of_day, device_id=device_id)
+        validated_records = [m for m in records if m.status == "validated"]
+
+        grouped: Dict[str, List[float]] = {}
+        for item in validated_records:
+            type_name = item.__class__.__name__
+            grouped.setdefault(type_name, []).append(item.value)
+
+        averages = {
+            type_name: round(sum(values) / len(values), 2)
+            for type_name, values in grouped.items()
+        }
+        return {
+            "date": start_of_day.date().isoformat(),
+            "device_id": device_id,
+            "total_records": len(records),
+            "validated_count": len(validated_records),
+            "averages_by_type": averages,
+        }
+
+    # Bitis tarihinden geriye 7 gunluk dogrulanmis olcum ortalamasini hesaplar.
+    def calculate_weekly_average(
+        self,
+        end_date,
+        measurement_cls: Type[MeasurementBase],
+        device_id: Optional[str] = None,
+    ) -> Optional[float]:
+        if not isinstance(measurement_cls, type) or not issubclass(measurement_cls, MeasurementBase):
+            raise InvalidMeasurementValueError("Gecerli bir MeasurementBase alt sinifi verilmelidir.")
+        end_dt = MeasurementBase.parse_timestamp(end_date)
+        start_dt = end_dt - timedelta(days=6)
+        records = self.list_by_date_range(start_dt, end_dt, device_id=device_id)
+        matching = [
+            m.value
+            for m in records
+            if isinstance(m, measurement_cls) and m.status == "validated"
+        ]
+        if not matching:
+            return None
+        return round(sum(matching) / len(matching), 2)
+
+    # Cok bicimlilik ornegi 1: Farkli olcum turlerini tek dongude dogrular.
+    def validate_batch(self, measurements: List[MeasurementBase]) -> Dict[str, List[MeasurementBase]]:
+        result: Dict[str, List[MeasurementBase]] = {"validated": [], "rejected": []}
+        for measurement in measurements:
+            if not isinstance(measurement, MeasurementBase):
+                raise InvalidMeasurementValueError("Listedeki tum ogeler MeasurementBase olmalidir.")
+            if measurement.validate_value():
+                measurement.mark_validated()
+                result["validated"].append(measurement)
+            else:
+                measurement.mark_rejected()
+                result["rejected"].append(measurement)
+            if self._repository.exists(measurement.measurement_id):
+                self._repository.update(measurement)
+        return result
+
+    # Cok bicimlilik ornegi 2: Farkli olcum turleri icin ortak arayuzle ozet uretir.
+    def build_polymorphic_summaries(self, measurements: List[MeasurementBase]) -> List[dict]:
+        summaries: List[dict] = []
+        for measurement in measurements:
+            if not isinstance(measurement, MeasurementBase):
+                raise InvalidMeasurementValueError("Listedeki tum ogeler MeasurementBase olmalidir.")
+            summaries.append({
+                "measurement_id": measurement.measurement_id,
+                "type": measurement.__class__.__name__,
+                "unit": measurement.get_unit(),
+                "status": measurement.status,
+                "summary": measurement.calculate_summary_metric(),
+            })
+        return summaries
