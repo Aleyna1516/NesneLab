@@ -1,3 +1,5 @@
+from app.module_4.implementations import BatteryAlert, GoalReminderAlert, AbnormalValueAlert
+
 class AlertRepository:
     def __init__(self):
         self.alerts = []
@@ -46,7 +48,14 @@ class AlertRepository:
 class AlertService:
     def __init__(self,repository):
         self.repository=repository
+    # Uyarı oluşturur ve tekrar eden aktif uyarıları birleştirir.
     def create_alert(self,alert):
+        try:
+            self.get_alert(alert.alert_id)
+        except ValueError:
+            pass
+        else: 
+            raise ValueError("Bu id ile bir uyarı zaten mevcut.")
         try:
             user_alerts=self.repository.get_by_user(alert.owner_name)
         except ValueError :
@@ -82,10 +91,46 @@ class AlertService:
         return self.repository.get_all_alerts()
     def update_status(self,alert_id,new_status):
         alert=self.get_alert(alert_id)
-        if alert.status=="Dismissed" and new_status.strip().title()!="Dismissed":
+        new_status=alert.is_vaild_status(new_status)
+        if alert.status=="Dismissed" and new_status!="Dismissed":
             raise ValueError("Kapatılmış uyarı tekrar açılmaz.")
         self.repository.update_status(alert_id,new_status)
-    
+    # Yeni uyarıyı görüldü olarak işaretler.
+    def mark_as_seen(self,alert_id):
+        if self.get_alert(alert_id).status!="New":
+            raise ValueError("Sadece yeni durumundaki uyarılar görüldü olarak işaretlenebilir")
+        self.update_status(alert_id,"Seen")
+        return self.get_alert(alert_id)
+    # Kapatılabilir durumdaki uyarıyı kapatır.
+    def dismiss_alert(self,alert_id):
+        if self.get_alert(alert_id).status=="Dismissed" or self.get_alert(alert_id).status=="Resolved":
+            raise ValueError("Kapatılmış veya çzöülmüş uyarı tekrar kapatılmaz.")
+        self.update_status(alert_id,"Dismissed")
+        return self.get_alert(alert_id)
+    # Pil seviyesine göre otomatik uyarı oluşturur ve depoya kaydeder.
+    def create_battery_alert(self,alert_id,owner_name,created_at,device_id,batery_level):
+        alert=BatteryAlert.create_low_battery_alert(alert_id,owner_name,created_at,device_id,batery_level)
+        if alert is None:
+            return None
+        return self.create_alert(alert)
+    # Tamamlanamayan hedef için otomatik uyarı oluşturur ve depoya kaydeder.
+    def create_goal_alert(self,alert_id,owner_name,created_at,goal_id,goal_status):
+        alert=GoalReminderAlert.create_missed_goal_alert(alert_id,owner_name,created_at,goal_id,goal_status)
+        if alert is None:
+            return None
+        return self.create_alert(alert)
+    # Olağan dışı ölçüm için otomatik uyarı oluşturur ve depoya kaydeder.
+    def create_abnormal_alert(self,alert_id,owner_name,created_at,measurement_type,measured_value,is_abnormal):
+        if not isinstance(is_abnormal,bool):
+            raise ValueError("Ölçümün olağan dışı olma durumu boolen olmalıdır.")
+        if is_abnormal==False:
+            return None
+        priority="High"
+        message=f"{measurement_type} ölçümünde olağandışı değer tespis edildi: {measured_value}"
+        alert=AbnormalValueAlert(alert_id,owner_name,message,priority,created_at,"New",measurement_type,measured_value)
+        return self.create_alert(alert)
+
+
 class AlertController:
     def __init__(self,service):
         self.service=service
@@ -105,3 +150,18 @@ class AlertController:
         return self.service.get_all_alerts() 
     def update_status(self,alert_id,new_status):
         self.service.update_status(alert_id,new_status)
+    # Uyarıyı görüldü olarak işaretleme işlemini servise iletir.
+    def mark_as_seen(self,alert_id):
+        return self.service.mark_as_seen(alert_id)
+    # Uyarıyı kapatma işlemini servise iletir.
+    def dismiss_alert(self,alert_id):
+        return self.service.dismiss_alert(alert_id)
+    # Otomatik pil uyarısı oluşturma işlemini servise iletir.
+    def create_battery_alert(self,alert_id,owner_name,created_at,device_id,battery_level):
+        return self.service.create_battery_alert(alert_id,owner_name,created_at,device_id,battery_level)
+    # Otomatik hedef uyarısı oluşturma işlemini servise iletir.
+    def create_goal_alert(self,alert_id,owner_name,created_at,goal_id,goal_status):
+        return self.service.create_goal_alert(alert_id,owner_name,created_at,goal_id,goal_status)
+    # Otomatik anormal değer uyarısı oluşturma işlemini servise iletir.
+    def create_abnormal_alert(self,alert_id,owner_name,created_at,measurement_type,measured_value,is_abnormal):
+        return self.service.create_abnormal_alert(alert_id,owner_name,created_at,measurement_type,measured_value,is_abnormal)

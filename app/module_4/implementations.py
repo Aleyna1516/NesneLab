@@ -1,38 +1,63 @@
 # app/modules/module_4/implementations.py
 from app.module_4.base import AlertBase
-
+from datetime import datetime
 class BatteryAlert(AlertBase):
-    def __init__(self,alert_id,owner_name,message,priority,created_at,status,device_number):
+    def __init__(self,alert_id,owner_name,message,priority,created_at,status,device_id):
         super().__init__(alert_id,owner_name,message,priority,created_at,status)
-        self.device_number=device_number
+        self.device_id=device_id
     @property
-    def device_number(self):
-        return self._device_number
-    @device_number.setter
-    def device_number(self,value):
-        if not isinstance(value,int) or value<=0 or isinstance(value,bool):
-            raise ValueError("Cihaz numarası pozitif tam sayı olmalıdır")
-        self._device_number=value
+    def device_id(self):
+        return self._device_id
+    @device_id.setter
+    def device_id(self,value):
+        if not isinstance(value,str) or not value.strip():
+            raise ValueError("Cihaz numarası metin olmalıdır")
+        self._device_id=value.strip()
+    @classmethod
+    def create_low_battery_alert(cls,alert_id,owner_name,created_at,device_id,batery_level):
+        if not isinstance(batery_level,int) or isinstance(batery_level,bool) or not 0<=batery_level<=100:
+            raise ValueError("Pil seviyesi 0-100 arasında tam sayı olmalıdır olmalıdır.")
+        if batery_level>=20:
+            return None
+        elif 10<batery_level<20:
+            priority="High"
+            message="Pil seviyesi %20'nin altında"
+        else :
+            priority="Critical"
+            message="Pil seviyesi %10'nun altında"
+        return cls(alert_id,owner_name,message,priority,created_at,"New",device_id)
     def get_alert_type(self):
         return "Batarya Uyarısı"
     def get_alert_details(self):
-        return f"Cihaz Numarası: {self._device_number}"
+        return f"Cihaz Numarası: {self._device_id}"
 class GoalReminderAlert(AlertBase):
-    def __init__(self,alert_id,owner_name,message,priority,created_at,status,goal_number):
+    def __init__(self,alert_id,owner_name,message,priority,created_at,status,goal_id):
         super().__init__(alert_id,owner_name,message,priority,created_at,status)
-        self.goal_number=goal_number
+        self.goal_id=goal_id
     @property
-    def goal_number(self):
-        return self._goal_number
-    @goal_number.setter
-    def goal_number(self,value):
-        if not isinstance(value,int) or isinstance(value,bool) or value<=0:
-            raise ValueError("Hedef numarası pozitif tam sayı olmalıdır")
-        self._goal_number=value
+    def goal_id(self):
+        return self._goal_id
+    @goal_id.setter
+    def goal_id(self,value):
+        if not isinstance(value,str) or not value.strip():
+            raise ValueError("Hedef numarası boş olamaz.")
+        self._goal_id=value.strip()
+    @classmethod
+    def create_missed_goal_alert(cls,alert_id,owner_name,created_at,goal_id,goal_status):
+        if not isinstance(goal_status,str):
+            raise ValueError("Hedef durum metin olmalı.")
+        goal_status=goal_status.strip().title()
+        if goal_status!="Missed" and goal_status!="Active" and goal_status!="Achieved" and goal_status!="Paused":
+            raise ValueError("Hedef durum aktif,tamamlandı,tamamlanamdı veya duraklatıldı olmalıdır.")
+        if goal_status!="Missed":
+            return None
+        priority="Medium"
+        message="Hedef tamamlanmadı."
+        return cls(alert_id,owner_name,message,priority,created_at,"New",goal_id)
     def get_alert_type(self):
         return "Hedef Uyarısı"
     def get_alert_details(self):
-        return f"Hedef Numarası: {self._goal_number}"
+        return f"Hedef Numarası: {self._goal_id}"
 class AbnormalValueAlert(AlertBase):
     def __init__(self,alert_id,owner_name,message,priority,created_at,status,measurement_type,measured_value):
         super().__init__(alert_id,owner_name,message,priority,created_at,status)

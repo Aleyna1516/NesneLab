@@ -16,28 +16,34 @@ class AlertBase(ABC):
         if not isinstance(value,str) or not value.strip():
             raise ValueError("Mesaj boş olamaz.")
         self._message=value.strip()
+    @staticmethod
+    def is_vaild_priority(value):
+        if not isinstance(value,str):
+            raise ValueError("geçersiz öncelik")
+        value=value.strip().title()
+        if not (value=="Low" or value=="Medium" or value=="High" or value=="Critical"):
+            raise ValueError(" Öncelik düşük,orta,yüksek veya kritik olmalıdır")
+        return value 
     @property
     def priority(self):
         return self._priority
     @priority.setter
     def priority(self,value):
-        if not isinstance(value,str):
-            raise ValueError("Geçersiz öncelik seviyesi")
-        value=value.strip().title()
-        if value!="Low" and value!="Medium" and value!="High" and value!="Critical":
-            raise ValueError("Öncelik düşük,orta,yüksek veya kritik olmalıdır.")
-        self._priority=value
-    @property
-    def status(self):
-        return self._status
-    @status.setter
-    def status(self, value):
+        self._priority=self.is_vaild_priority(value)
+    @staticmethod
+    def is_vaild_status(value):
         if not isinstance(value,str):
             raise ValueError("Geçersiz durum")
         value=value.strip().title()
         if value!="New" and value!="Seen" and value!="Dismissed" and value!="Resolved":
             raise ValueError("Durum yeni,görüldü,kapatıldı veya çzöüldü olmalıdır.")
-        self._status=value
+        return value
+    @property
+    def status(self):
+        return self._status
+    @status.setter
+    def status(self, value):
+        self._status=self.is_vaild_status(value)
     @property
     def alert_id(self):
         return self._alert_id
