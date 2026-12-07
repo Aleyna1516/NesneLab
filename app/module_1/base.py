@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from .exceptions import RetiredDeviceError
 # Tüm giyilebilir cihazların ortak soyut taban sınıfı
 class WearableDeviceBase(ABC):
     # Geçerli cihaz durumlarını değiştirilemez bir tuple içinde saklanır
@@ -54,7 +55,7 @@ class WearableDeviceBase(ABC):
     @status.setter
     def status(self, new_status):
         if hasattr(self, "_status") and self._status == "retired":
-            raise ValueError("Kullanımdan kaldırılmış cihazın durumu değiştirilemez")
+            raise RetiredDeviceError("Kullanımdan kaldırılmış cihazın durumu değiştirilemez")
         if not isinstance(new_status, str):
             raise TypeError("Durum metin olmalı")
         if new_status not in self.VALID_STATUSES:
@@ -81,24 +82,29 @@ class WearableDeviceBase(ABC):
     # Cihaz kullanımdan kaldırılmış mı diye kontrol eder
     def is_retired(self):
         return self.status == "retired"
+    # Cihaz eşleşmiş veya senrkonize durumdaysa True döndürür
+    def is_active(self):
+        if self.status == "paired" or self.status == "syncing":
+            return True
+        return False
+    # Pil seviyesine göre kategori adını döndürür
+    def battery_category(self):
+        if self.battery_level < 10:
+            return "critical"
+        if self.battery_level < 20:
+            return "low"
+        if self.battery_level < 80:
+            return "normal"
+        return "full"
     # Cihazın temel alanlarını sözlük olarak döndürür
     def to_dict(self):
         return {"device_id": self.device_id, "owner_name": self.owner_name, "model": self.model, "battery_level": self.battery_level, "status": self.status}
     # Sözlükteki verilerden cihaz nesnesi üretir
     @classmethod
     def from_dict(cls, data):
-        required = ("device_id","owner_name","model","battery_level","status")
-        count = 0
-        if isinstance(data, dict):
-            for key in data:
-                count += 1
-                if key not in required:
-                    raise ValueError(f"Geçersiz alan: {key}")
-            if count != len(required):
-                raise ValueError("Eksik giriş yaptınız")
-            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"])
-        else:
-            raise TypeError("Veri sözlük olmalı")
+        required = ("device_id", "owner_name", "model", "battery_level", "status")
+        cls.validate_keys(data, required)
+        return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"])
     # Geçerli durum değerlerini döndürür
     @classmethod
     def get_valid_statuses(cls):
@@ -117,3 +123,13 @@ class WearableDeviceBase(ABC):
         if value.strip() == "":
             raise ValueError(f"{field_name} boş olamaz")
         return value.strip()
+    # Sözlüğün türünü fazla ve eksik alanlarını kontrol eder
+    @staticmethod
+    def validate_keys(data, required):
+        if not isinstance(data, dict):
+            raise TypeError("Veri sözlük olmalı")
+        for key in data:
+            if key not in required:
+                raise ValueError(f"Geçersiz alan: {key}")
+        if len(data) != len(required):
+            raise ValueError("Eksik giriş yaptınız")

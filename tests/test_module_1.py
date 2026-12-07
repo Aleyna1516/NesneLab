@@ -1,7 +1,11 @@
+import os
+import sys
 import unittest
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.module_1.base import WearableDeviceBase
 from app.module_1.implementations import SmartWatch, FitnessBand, SmartRing, DeviceService
 from app.module_1.repository import DeviceRepository
+from app.module_1.exceptions import DeviceError, DeviceNotFoundError, DuplicateDeviceError, RetiredDeviceError
 # SmartWatch sınıfını test eder
 class TestSmartWatch(unittest.TestCase):
     # Akıllı saat nesnesinin doğru oluşturulmasını test eder
@@ -218,5 +222,42 @@ class TestDeviceService(unittest.TestCase):
         self.assertEqual(len(low_custom), 2)
         with self.assertRaises(ValueError): 
             self._service.get_low_battery_devices(-5)
+# Özel cihaz hata sınıflarını ve kalıtımlarını test eder
+class TestDeviceErrors(unittest.TestCase):
+    # DeviceError sınıfının varsayılan ve özel mesajlarını kontrol eder
+    def test_device_error_messages(self):
+        default_err = DeviceError()
+        custom_err = DeviceError("Özel hata")
+        self.assertIsInstance(default_err, Exception)
+        self.assertEqual(str(default_err), "Cihaz işlemi başarısız")
+        self.assertEqual(str(custom_err), "Özel hata")
+    # DeviceNotFoundError sınıfının DeviceError ve LookupError kalıtımını kontrol eder
+    def test_device_not_found_error(self):
+        err = DeviceNotFoundError()
+        self.assertIsInstance(err, DeviceError)
+        self.assertIsInstance(err, LookupError)
+        self.assertEqual(str(err), "Cihaz bulunamadı")
+    # DuplicateDeviceError sınıfının DeviceError ve ValueError kalıtımını kontrol eder
+    def test_duplicate_device_error(self):
+        err = DuplicateDeviceError()
+        self.assertIsInstance(err, DeviceError)
+        self.assertIsInstance(err, ValueError)
+        self.assertEqual(str(err), "Bu ID ile kayıtlı cihaz zaten var")
+    # RetiredDeviceError sınıfının DeviceError ve ValueError kalıtımını kontrol eder
+    def test_retired_device_error(self):
+        err = RetiredDeviceError()
+        self.assertIsInstance(err, DeviceError)
+        self.assertIsInstance(err, ValueError)
+        self.assertEqual(str(err), "Kullanımdan kaldırılmış cihaz üzerinde işlem yapılamaz")
+    # Özel hataların üst sınıflarıyla da yakalanabildiğini kontrol eder
+    def test_catch_custom_errors_by_hierarchy(self):
+        with self.assertRaises(DeviceError):
+            raise DeviceNotFoundError("Bulunamadı")
+        with self.assertRaises(LookupError):
+            raise DeviceNotFoundError()
+        with self.assertRaises(ValueError):
+            raise DuplicateDeviceError()
+        with self.assertRaises(ValueError):
+            raise RetiredDeviceError()
 if __name__ == "__main__":
     unittest.main()
