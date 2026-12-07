@@ -1,6 +1,9 @@
 from datetime import date,time,timedelta
 from .base import GoalBase
 from .repository import GoalRepository
+from app.module_1.base import WearableDeviceBase
+from app.module_2.base import MeasurementBase
+from app.module_2.implementations import StepMeasurement,SleepMeasurement
 # Günlük adım hedefini temsil eder.
 class DailyStepGoal(GoalBase):
     # Ortak hedef bilgilerini ve adım uzunluğunu başlatır
@@ -258,6 +261,44 @@ class GoalService:
         for record in records:
             repository.add(cls.goal_from_dict(record))
         return cls(repository)
+    # Bir cihazın günlük doğrulamış adım kayıtlarından hedef toplamını hesaplar.
+    def update_daily_steps(self,goal_id,measurements,device):
+        if not isinstance(device,WearableDeviceBase):
+            raise TypeError("Geçerli bir cihaz nesnesi verilmelidir.")
+        if not isinstance(measurements,list):
+            raise TypeError("Ölçümler liste olarak verilmelidir.")
+        goal=self.get_goal(goal_id)
+        if not isinstance(goal,DailyStepGoal):
+            raise TypeError("Günlük adım hedefi gereklidir.")
+        if device.owner_name != goal.owner_name:
+            raise ValueError("Cihaz sahibi ile hedef sahibi uyuşmuyor.")
+        if device.status != "paired":
+            raise ValueError("Cihaz eşleşmiş olmalıdır.")
+        records={}
+        for measurement in measurements:
+            if not isinstance(measurement,MeasurementBase):
+                raise TypeError("Listedeki bütün öğeler ölçüm olmalıdır.")
+            if measurement.device_id != device.device_id:
+                raise ValueError("Ölçüm belirtilen cihaza ait değil.")
+            if not isinstance(measurement,StepMeasurement):
+                continue
+            if measurement.recorded_at.date() != goal.start_date:
+                continue
+            if measurement.status != "validated":
+                continue
+            if not measurement.validate_value():
+                raise ValueError("Adım ölçümü geçerli aralıkta değil.")
+            if not measurement.value.is_integer():
+                raise ValueError("Adım ölçümü tam sayıya eşit olmalıdır.")
+            signature=(measurement.recorded_at,measurement.value)
+            previous=records.get(measurement.measurement_id)
+            if previous is not None and previous != signature:
+                raise ValueError("Aynı ölçüm kimliğiyle farklı kayıtlar gönderildi.")
+            records[measurement.measurement_id]=signature
+        total=sum(int(record[1]) for record in records.values())
+        if goal.status == "achieved" and total == goal.current_value:
+            return goal
+        return self.update_progress(goal_id,total)
     
 
 

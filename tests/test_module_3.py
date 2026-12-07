@@ -1,8 +1,10 @@
 import unittest
-from datetime import date,time
+from datetime import date,time,datetime
 from app.module_3.implementations import DailyStepGoal,SleepDurationGoal,ActiveMinutesGoal
 from app.module_3.repository import GoalRepository
 from app.module_3.implementations import GoalService
+from app.module_2.implementations import StepMeasurement,SleepMeasurement
+from app.module_1.base import WearableDeviceBase
 # Günlük adım hedefinin davranışlarını kontrol eder.
 class TestDailyStepGoal(unittest.TestCase):
     # Yeni hedefin başlangıç değerlerini kontrol eder.
@@ -336,6 +338,115 @@ class TestGoalService(unittest.TestCase):
         kayit["status"]="achieved"
         with self.assertRaises(ValueError):
             GoalService.goal_from_dict(kayit)
+
+# Entegrasyon testleri için örnek cihaz sınıfı
+class IntegrationTestDevice(WearableDeviceBase):
+
+    def get_info(self):
+        return f"{self.model} - {self.device_id}"
+
+    def estimated_usage_hours(self):
+        return self.battery_level / 10
+
+
+# Ölçüm ve hedef arasındaki entegrasyonu kontrol eder.
+class TestGoalMeasurementIntegration(unittest.TestCase):
+
+    def setUp(self):
+        self.servis = GoalService(GoalRepository())
+
+        self.device = IntegrationTestDevice(
+            "D001", "Gizem", "Test cihazı", 80, "paired"
+        )
+
+        self.hedef = self.servis.create_goal(
+            "step", "I001", "Gizem", 8000,
+            date(2026, 12, 7),
+            step_length=0.65
+        )
+
+    def make_step_measurement(self, value=3000):
+        measurement = StepMeasurement(
+            "M001", "D001", value,
+            datetime(2026, 12, 7, 12)
+        )
+        measurement.mark_validated()
+        return measurement
+
+    # Ayrı yürüyüşlerin günlük toplamının hedefi tamamladığını kontrol eder.
+    def test_daily_steps_sum_separate_walks(self):
+        ilk = StepMeasurement(
+            "Y001", "D001", 3000, datetime(2026, 12, 7, 10)
+        )
+        ikinci = StepMeasurement(
+            "Y002", "D001", 5000, datetime(2026, 12, 7, 18)
+        )
+        ilk.mark_validated()
+        ikinci.mark_validated()
+
+        sonuc = self.servis.update_daily_steps(
+            "I001", [ilk, ikinci], self.device
+        )
+
+        self.assertIs(sonuc, self.hedef)
+        self.assertEqual(self.hedef.current_value, 8000)
+        self.assertEqual(self.hedef.status, "achieved")
+
+    # Yinelenen kayıtların toplamı artırmadığını kontrol eder.
+    def test_daily_steps_do_not_count_duplicates(self):
+        measurement = self.make_step_measurement(3000)
+
+        self.servis.update_daily_steps(
+            "I001", [measurement, measurement], self.device
+        )
+        self.assertEqual(self.hedef.current_value, 3000)
+
+        self.servis.update_daily_steps(
+            "I001", [measurement], self.device
+        )
+        self.assertEqual(self.hedef.current_value, 3000)
+        self.assertEqual(self.hedef.status, "active")
+
+    # Başka günün ve ham ölçümlerin toplama katılmadığını kontrol eder.
+    def test_daily_steps_ignore_other_dates_and_raw_records(self):
+        gecerli = self.make_step_measurement(3000)
+
+        eski = StepMeasurement(
+            "Y003", "D001", 4000, datetime(2026, 12, 6, 18)
+        )
+        eski.mark_validated()
+
+        ham = StepMeasurement(
+            "Y004", "D001", 2000, datetime(2026, 12, 7, 19)
+        )
+
+        self.servis.update_daily_steps(
+            "I001", [gecerli, eski, ham], self.device
+        )
+
+        self.assertEqual(self.hedef.current_value, 3000)
+        self.assertEqual(self.hedef.status, "active")
+
+    # Aynı kimliğin farklı verilerle kullanılmasını reddeder.
+    def test_daily_steps_reject_conflicting_measurement_ids(self):
+        self.servis.update_progress("I001", 1000)
+
+        ilk = StepMeasurement(
+            "Y005", "D001", 3000, datetime(2026, 12, 7, 10)
+        )
+        ikinci = StepMeasurement(
+            "Y005", "D001", 5000, datetime(2026, 12, 7, 18)
+        )
+        ilk.mark_validated()
+        ikinci.mark_validated()
+
+        with self.assertRaises(ValueError):
+            self.servis.update_daily_steps(
+                "I001", [ilk, ikinci], self.device
+            )
+
+        self.assertEqual(self.hedef.current_value, 1000)
+        self.assertEqual(self.hedef.status, "active")
 
                  
                   
