@@ -1,6 +1,9 @@
-from .base import WearableDeviceBase
-from .implementations import SmartWatch, FitnessBand, SmartRing, DeviceService
-from .repository import DeviceRepository
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+# Üstteki kodlar run tuşuna basıldıktan sonra modülün açılabilmesi için 
+from app.module_1 import WearableDeviceBase, SmartWatch, FitnessBand, SmartRing, DeviceService, DeviceRepository
+# Demoyu çalıştırmak için python -m app.module_1.demo
 # Cihaz modülünün örnek senaryosunu çalıştırır
 def run_demo():
     # Cihaz yönetim modülü demosu
@@ -20,10 +23,11 @@ def run_demo():
     dict_ring = SmartRing.from_dict(ring_data)
     service.pair_device(dict_ring)
     print(dict_ring.get_info())
-    print(dict_ring.status)
+    print(dict_ring.to_dict())
     # Pil seviyeleri güncelleniyor
     service.update_battery("R-003", 12)
     print(repository.get_by_id("R-003").battery_level)
+    service.update_battery("R-004", 7)
     # Pili azalan cihazlar
     low_devices = service.get_low_battery_devices()
     for device in low_devices:

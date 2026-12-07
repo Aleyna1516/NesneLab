@@ -1,4 +1,5 @@
 from .base import WearableDeviceBase
+from .exceptions import DeviceNotFoundError, DuplicateDeviceError, RetiredDeviceError
 # Akıllı Saat
 class SmartWatch(WearableDeviceBase):
     # Saatte kullanılabilecek ekran türleri
@@ -34,17 +35,8 @@ class SmartWatch(WearableDeviceBase):
     @classmethod
     def from_dict(cls, data):
         required = ("device_id", "owner_name", "model", "battery_level", "status", "screen_type")
-        count = 0
-        if isinstance(data, dict):
-            for key in data:
-                count += 1
-                if key not in required:
-                    raise ValueError(f"Geçersiz alan: {key}")
-            if count != len(required):
-                raise ValueError("Eksik giriş yaptınız")
-            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["screen_type"])
-        else:
-            raise TypeError("Veri sözlük olmalı")
+        cls.validate_keys(data, required)
+        return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["screen_type"])
 # Fitness Bilekliği
 class FitnessBand(WearableDeviceBase):
     # WearableDeviceBase sınıfından türetilmiş bir fitness bileklik nesnesi oluşturur
@@ -80,17 +72,8 @@ class FitnessBand(WearableDeviceBase):
     @classmethod
     def from_dict(cls, data):
         required = ("device_id", "owner_name", "model", "battery_level", "status", "water_resistant")
-        count = 0
-        if isinstance(data, dict):
-            for key in data:
-                count += 1
-                if key not in required:
-                    raise ValueError(f"Geçersiz alan: {key}")
-            if count != len(required):
-                raise ValueError("Eksik giriş yaptınız")
-            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["water_resistant"])
-        else:
-            raise TypeError("Veri sözlük olmalı")
+        cls.validate_keys(data, required)
+        return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["water_resistant"])
 # Akıllı yüzük
 class SmartRing(WearableDeviceBase):
     # WearableDeviceBase sınıfından türetilmiş bir akıllı yüzük nesnesi oluşturur
@@ -124,17 +107,8 @@ class SmartRing(WearableDeviceBase):
     @classmethod
     def from_dict(cls, data):
         required = ("device_id", "owner_name", "model", "battery_level", "status", "ring_size")
-        count = 0
-        if isinstance(data, dict):
-            for key in data:
-                count += 1
-                if key not in required:
-                    raise ValueError(f"Geçersiz alan: {key}")
-            if count != len(required):
-                raise ValueError("Eksik giriş yaptınız")
-            return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["ring_size"])
-        else:
-            raise TypeError("Veri sözlük olmalı")
+        cls.validate_keys(data, required)
+        return cls(data["device_id"], data["owner_name"], data["model"], data["battery_level"], data["status"], data["ring_size"])
 # Cihazlarla ilgili iş kurallarını yöneten servis sınıfı
 class DeviceService:
     # Servisi bir repository nesnesi ile başlatır
@@ -149,7 +123,7 @@ class DeviceService:
     def repository(self, new_repository):
         if new_repository is None:
             raise ValueError("Repository boş olamaz")
-        for method_name in ("add", "get_by_id", "get_all", "filter_by_owner", "filter_by_status"):
+        for method_name in ("add", "exists", "get_by_id", "get_all", "filter_by_owner", "filter_by_status", "filter_by_type"):
             if not hasattr(new_repository, method_name):
                 raise TypeError("Geçersiz repository nesnesi")
         self._repository = new_repository
@@ -157,6 +131,8 @@ class DeviceService:
     def pair_device(self, device):
         if not isinstance(device, WearableDeviceBase):
             raise TypeError("Geçersiz cihaz nesnesi")
+        if self.repository.exists(device.device_id):
+            raise DuplicateDeviceError()
         device.status = "paired"
         self.repository.add(device)
         return device
@@ -173,18 +149,18 @@ class DeviceService:
     # Belirtilen kullanıcıya ait cihazları döndürür
     def get_devices_by_owner(self, owner_name):
         return self.repository.filter_by_owner(owner_name)
-    # Pil seviyesi eşik değerinin altındaki cihazları döndürür
+    # Pil seviyesi eşik değerinin altındaki kullanımdaki cihazları döndürür
     def get_low_battery_devices(self, threshold=20):
         low_devices = []
         for device in self.repository.get_all():
-            if device.is_low_battery(threshold):
+            if not device.is_retired() and device.is_low_battery(threshold):
                 low_devices.append(device)
         return low_devices
     # Cihazın sahibini yeni kullanıcıyla değiştirir
     def transfer_device(self, device_id, new_owner):
         device = self.repository.get_by_id(device_id)
         if device.is_retired():
-            raise ValueError("Kullanımdan kaldırılmış cihaz transfer edilemez")
+            raise RetiredDeviceError("Kullanımdan kaldırılmış cihaz transfer edilemez")
         device.owner_name = new_owner
         return device
     # ID'si verilen cihazı kullanımdan kaldırır
@@ -192,3 +168,51 @@ class DeviceService:
         device = self.repository.get_by_id(device_id)
         device.status = "retired"
         return device
+    # Kullanıcının sahip olduğu cihaz sayısını döndürür
+    def get_device_count_by_owner(self, owner_name):
+        return len(self.repository.filter_by_owner(owner_name))
+    # Kullanıcının cihazlarının ortalama pil seviyesini döndürür
+    def get_average_battery(self, owner_name):
+        devices = self.repository.filter_by_owner(owner_name)
+        if len(devices) == 0:
+            raise DeviceNotFoundError("Bu kullanıcıya ait cihaz bulunamadı")
+        total = 0
+        for device in devices:
+            total += device.battery_level
+        return total / len(devices)
+    # Her durumdaki cihaz sayısını sözlük olarak döndürür
+    def get_status_summary(self):
+        summary = {}
+        for status in WearableDeviceBase.get_valid_statuses():
+            summary[status] = len(self.repository.filter_by_status(status))
+        return summary
+    # Belirtilen türdeki cihazları döndürür
+    def get_devices_by_type(self, device_class):
+        if not isinstance(device_class, type) or not issubclass(device_class, WearableDeviceBase):
+            raise TypeError("Geçersiz cihaz türü")
+        return self.repository.filter_by_type(device_class)
+    # Pili kritik seviyedeki kullanımda olan cihazları döndürür
+    def get_critical_battery_devices(self):
+        critical_devices = []
+        for device in self.repository.get_all():
+            if device.is_active() and device.battery_category() == "critical":
+                critical_devices.append(device)
+        return critical_devices
+    # Cihaz kimliklerini pil kategorileriyle eşleştiren sözlük döndürür
+    def get_battery_categories(self):
+        categories = {}
+        for device in self.repository.get_all():
+            categories[device.device_id] = device.battery_category()
+        return categories
+    # Kullanıcının cihazlarının toplam tahmini kullanım süresini hesaplar
+    def get_total_usage_hours(self, owner_name):
+        total = 0
+        for device in self.repository.filter_by_owner(owner_name):
+            total += device.estimated_usage_hours()
+        return total
+    # Kullanıcıya ait cihazların tek satırlık özetlerini döndürür
+    def get_owner_report(self, owner_name):
+        report = []
+        for device in self.repository.filter_by_owner(owner_name):
+            report.append(device.get_info())
+        return report
