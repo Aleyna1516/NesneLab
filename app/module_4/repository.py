@@ -1,5 +1,7 @@
 from app.module_4.implementations import BatteryAlert, GoalReminderAlert, AbnormalValueAlert
-
+from app.module_1.base import WearableDeviceBase
+from app.module_2.implementations import HeartRateMeasurement
+from app.module_3.base import GoalBase
 class AlertRepository:
     def __init__(self):
         self.alerts = []
@@ -129,8 +131,37 @@ class AlertService:
         message=f"{measurement_type} ölçümünde olağandışı değer tespis edildi: {measured_value}"
         alert=AbnormalValueAlert(alert_id,owner_name,message,priority,created_at,"New",measurement_type,measured_value)
         return self.create_alert(alert)
-
-
+    # Cihaz bilgilerini kullanarak otomatik batarya uyarısı oluşturur.
+    def create_alert_from_device(self,alert_id,device,created_at):
+        if not isinstance(device,WearableDeviceBase):
+            raise ValueError("Geçerli bir cihaz nesnesi verilmelidir.")
+        if device.is_retired():#cihazın kullanımdan kaldırılıp kaldırılmadığını kontrol eder.
+            return None
+        if not device.is_low_battery():
+            return None
+        return self.create_battery_alert(alert_id,device.owner_name,created_at,device.device_id,device.battery_level)
+    # Ölçüm ve cihaz bilgilerini kullanarak anormal değer uyarısı oluşturur.
+    def create_alert_from_measurement(self,alert_id,measurement,device,created_at):
+        if not isinstance(measurement,HeartRateMeasurement):
+            raise ValueError("Geçerli bir nabız ölçümü verilmelidir.")
+        if not isinstance(device,WearableDeviceBase):
+            raise ValueError("Geçerli bir cihaz nesnesi verilmelidir.")
+        if measurement.device_id!=device.device_id:
+            raise ValueError("Ölçüm belirtilen cihaza ait değil.")
+        if measurement.status!="validated":
+            return None
+        if device.is_retired():
+            return None
+        return self.create_abnormal_alert(alert_id,device.owner_name,created_at,"Nabız",measurement.value,measurement.is_abnormal())
+    # Hedef bilgilerini kullanarak kaçırılan hedef için otomatik uyarı oluşturur.
+    def create_alert_from_goal(self,alert_id,goal,created_at):
+        if not isinstance(goal,GoalBase):
+            raise ValueError("Geçerli bir hedef nesnesi verilmelidir.")
+        if goal.status!="missed":
+            return None
+        return self.create_goal_alert(alert_id,goal.owner_name,created_at,goal.goal_id,goal.status)
+        
+        
 class AlertController:
     def __init__(self,service):
         self.service=service
@@ -165,3 +196,12 @@ class AlertController:
     # Otomatik anormal değer uyarısı oluşturma işlemini servise iletir.
     def create_abnormal_alert(self,alert_id,owner_name,created_at,measurement_type,measured_value,is_abnormal):
         return self.service.create_abnormal_alert(alert_id,owner_name,created_at,measurement_type,measured_value,is_abnormal)
+    # Cihaz üzerinden batarya uyarısı oluşturma isteğini servise iletir.
+    def create_alert_from_device(self,alert_id,device,created_at):
+        return self.service.create_alert_from_device(alert_id,device,created_at)
+    # Ölçüm üzerinden uyarı oluşturma isteğini servise iletir.
+    def create_alert_from_measurement(self,alert_id,measurement,device,created_at):
+        return self.service.create_alert_from_measurement(alert_id,measurement,device,created_at)
+    # Hedef üzerinden uyarı oluşturma isteğini servise iletir.
+    def create_alert_from_goal(self,alert_id,goal,created_at):
+        return self.service.create_alert_from_goal(alert_id,goal,created_at)
