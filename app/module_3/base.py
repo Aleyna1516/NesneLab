@@ -81,9 +81,14 @@ class GoalBase(ABC):
         if self.status !="paused":
             raise ValueError("Yalnızca duraklatılmış hedef sürdürelebilir.")
         self._status="active"
-
-    
-
-
-    
-   
+    # Süresi geçen ve tamamlanmamış aktif hedefi kaçırılmış olarak işaretler.
+    def mark_missed(self,current_date):
+        if type(current_date) is not date:
+            raise TypeError("Kontrol tarihi date türünde olmalıdır.")
+        if current_date<= self.start_date:
+            raise ValueError("Hedef tarihi henüz geçmedi.")
+        if self.status != "active":
+            raise ValueError("Yalnızca aktif hedef kaçırılmış olarak işaretlenebilir.")
+        if self.current_value>= self.target_value:
+            raise ValueError("Tamamlanan hedef kaçırılmış olarak işaretlenemez.")
+        self._status="missed"

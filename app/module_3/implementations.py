@@ -141,6 +141,18 @@ class GoalService:
         goal=self.get_goal(goal_id)
         goal.resume()
         return goal
+    #Süresi geçen ve tamamlanmamış aktif hedefleri kaçırılmış olarak işaretler.
+    def mark_expired_goals(self,current_date=None):
+        if current_date is None:
+            current_date=date.today()
+        if type(current_date) is not date:
+            raise TypeError("Kontrol tarihi date türünde olmalıdır.")
+        missed_goals=[]
+        for goal in self._repository.list_all():
+            if(goal.status == "active" and goal.start_date < current_date and goal.current_value < goal.target_value):
+                goal.mark_missed(current_date)
+                missed_goals.append(goal)
+        return missed_goals
     # Hedefi depodan kaldırır.
     def remove_goal(self,goal_id):
         return self._repository.remove(goal_id)
@@ -224,7 +236,7 @@ class GoalService:
             raise TypeError("Hedef ayrıntıları sözlük olmalıdır.")
         if not isinstance(record["start_date"],str):
             raise TypeError("Başlangıç tarihi metin olmalıdır.")
-        if record["status"] not in ("active","achieved","paused"):
+        if record["status"] not in ("active","achieved","paused","missed"):
             raise ValueError("Aktarım için desteklenmeyen hedef durumu.")
         details=dict(record["details"])
         if record["goal_type"] == "sleep":
@@ -238,13 +250,14 @@ class GoalService:
             record["owner_name"],
             record["target_value"],
             date.fromisoformat(record["start_date"]),
-            **details,
-        )
+            **details,)
         goal.update_progress(record["current_value"])
         if record["status"] == "paused":
-            goal.pause()
+           goal.pause()
+        elif record["status"] == "missed":
+           goal.mark_missed(goal.start_date + timedelta(days=1))
         if goal.status != record["status"]:
-            raise ValueError("Hedef durumu ile ilerleme değeri uyuşmuyor.")
+           raise ValueError("Hedef durumu ile ilerleme değeri uyuşmuyor.")
         return goal
     # Depodaki bütün hedeflerin bağımsız sözlük kayıtlarını döndürür.
     def export_records(self):
@@ -299,11 +312,43 @@ class GoalService:
         if goal.status == "achieved" and total == goal.current_value:
             return goal
         return self.update_progress(goal_id,total)
-    
-
-
-
-
-
-
-
+        # Bir cihazın günlük doğrulanmış uyku kayıtlarından toplam uyku süresini hesaplar.
+    def update_sleep_duration(self, goal_id, measurements, device):
+        if not isinstance(device, WearableDeviceBase):
+            raise TypeError("Geçerli bir cihaz nesnesi verilmelidir.")
+        if not isinstance(measurements, list):
+            raise TypeError("Ölçümler liste olarak verilmelidir.")
+        goal = self.get_goal(goal_id)
+        if not isinstance(goal, SleepDurationGoal):
+            raise TypeError("Uyku süresi hedefi gereklidir.")
+        if device.owner_name != goal.owner_name:
+            raise ValueError("Cihaz sahibi ile hedef sahibi uyuşmuyor.")
+        if device.status != "paired":
+            raise ValueError("Cihaz eşleşmiş olmalıdır.")
+        records = {}
+        for measurement in measurements:
+            if not isinstance(measurement, MeasurementBase):
+                raise TypeError("Listedeki bütün öğeler ölçüm olmalıdır.")
+            if measurement.device_id != device.device_id:
+                raise ValueError("Ölçüm belirtilen cihaza ait değil.")
+            if not isinstance(measurement, SleepMeasurement):
+                continue
+            if measurement.recorded_at.date() != goal.start_date:
+                continue
+            if measurement.status != "validated":
+                continue
+            if not measurement.validate_value():
+                raise ValueError("Uyku ölçümü geçerli aralıkta değil.")
+            signature = (measurement.recorded_at, measurement.value, measurement.sleep_stage)
+            previous = records.get(measurement.measurement_id)
+            if previous is not None and previous != signature:
+                raise ValueError("Aynı ölçüm kimliğiyle farklı uyku kayıtları gönderildi.")
+            records[measurement.measurement_id] = signature
+        total = sum(record[1]
+            for record in records.values()
+            if record[2] != "awake")
+        if total > 24:
+            raise ValueError("Toplam uyku süresi 24 saati aşamaz.")
+        if goal.status == "achieved" and total == goal.current_value:
+            return goal
+        return self.update_progress(goal_id, total)

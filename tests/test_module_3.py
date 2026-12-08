@@ -307,10 +307,7 @@ class TestGoalService(unittest.TestCase):
                 kopya=yeni.get_goal(hedef.goal_id)
                 self.assertIsNot(kopya,hedef)
                 self.assertIs(type(kopya),type(hedef))
-                self.assertEqual(
-                    GoalService.goal_to_dict(kopya),
-                    GoalService.goal_to_dict(hedef),
-                )
+                self.assertEqual(GoalService.goal_to_dict(kopya),GoalService.goal_to_dict(hedef),)
         self.assertEqual(yeni.get_goal("T002").bedtime,time(23,30))
         yeni.resume_goal("T002")
         yeni.update_progress("T002",8)
@@ -338,117 +335,175 @@ class TestGoalService(unittest.TestCase):
         kayit["status"]="achieved"
         with self.assertRaises(ValueError):
             GoalService.goal_from_dict(kayit)
-
+     # Süresi geçen aktif hedeflerin missed durumuna geçtiğini kontrol eder.
+    def test_mark_expired_goals_only_marks_overdue_incomplete_active_goals(self):
+        servis=GoalService(GoalRepository())
+        gecmis=servis.create_goal("step","M001","Gizem",8000,date(2026,12,6),step_length=0.65)
+        bugun=servis.create_goal("step","M002","Gizem",8000,date(2026,12,8),step_length=0.65)
+        tamamlanan=servis.create_goal("step","M003","Gizem",8000,date(2026,12,6),step_length=0.65)
+        duraklatilan=servis.create_goal("step","M004","Gizem",8000,date(2026,12,6),step_length=0.65)
+        servis.update_progress("M003",8000)
+        servis.pause_goal("M004")
+        sonuc=servis.mark_expired_goals(date(2026,12,8))
+        self.assertEqual([goal.goal_id for goal in sonuc],["M001"])
+        self.assertEqual(gecmis.status,"missed")
+        self.assertEqual(bugun.status,"active")
+        self.assertEqual(tamamlanan.status,"achieved")
+        self.assertEqual(duraklatilan.status,"paused")
+    # Kontrol tarihinin geçerli bir date nesnesi olmasını zorunlu kılar.
+    def test_mark_expired_goals_rejects_invalid_date(self):
+        servis=GoalService(GoalRepository())
+        with self.assertRaises(TypeError):
+            servis.mark_expired_goals("2026-12-08")
+    # Kaçırılmış hedefin dışa ve içe aktarma sırasında korunduğunu kontrol eder.
+    def test_export_and_restore_missed_goal(self):
+        servis=GoalService(GoalRepository())
+        hedef=servis.create_goal("step","M005","Gizem",8000,date(2026,12,6),step_length=0.65)
+        servis.update_progress("M005",2000)
+        servis.mark_expired_goals(date(2026,12,8))
+        kayitlar=servis.export_records()
+        yeni=GoalService.from_records(kayitlar)
+        kopya=yeni.get_goal("M005")
+        self.assertEqual(kopya.status,"missed")
+        self.assertEqual(kopya.current_value,2000)
+        self.assertEqual(kopya.status,hedef.status)
+    # Tamamlanmış bir hedefin missed olarak içe aktarılmasını reddeder.
+    def test_import_rejects_completed_goal_as_missed(self):
+        hedef=DailyStepGoal("M006","Gizem",8000,date(2026,12,6),0.65)
+        kayit=GoalService.goal_to_dict(hedef)
+        kayit["current_value"]=8000
+        kayit["status"]="missed"
+        with self.assertRaises(ValueError):
+            GoalService.goal_from_dict(kayit)
 # Entegrasyon testleri için örnek cihaz sınıfı
 class IntegrationTestDevice(WearableDeviceBase):
-
     def get_info(self):
         return f"{self.model} - {self.device_id}"
-
     def estimated_usage_hours(self):
         return self.battery_level / 10
-
-
 # Ölçüm ve hedef arasındaki entegrasyonu kontrol eder.
 class TestGoalMeasurementIntegration(unittest.TestCase):
-
     def setUp(self):
         self.servis = GoalService(GoalRepository())
-
-        self.device = IntegrationTestDevice(
-            "D001", "Gizem", "Test cihazı", 80, "paired"
-        )
-
-        self.hedef = self.servis.create_goal(
-            "step", "I001", "Gizem", 8000,
-            date(2026, 12, 7),
-            step_length=0.65
-        )
-
+        self.device = IntegrationTestDevice("D001", "Gizem", "Test cihazı", 80, "paired" )
+        self.hedef = self.servis.create_goal("step", "I001", "Gizem", 8000,date(2026, 12, 7),step_length=0.65 )
     def make_step_measurement(self, value=3000):
-        measurement = StepMeasurement(
-            "M001", "D001", value,
-            datetime(2026, 12, 7, 12)
-        )
+        measurement = StepMeasurement("M001", "D001", value,datetime(2026, 12, 7, 12))
         measurement.mark_validated()
         return measurement
-
     # Ayrı yürüyüşlerin günlük toplamının hedefi tamamladığını kontrol eder.
     def test_daily_steps_sum_separate_walks(self):
-        ilk = StepMeasurement(
-            "Y001", "D001", 3000, datetime(2026, 12, 7, 10)
-        )
-        ikinci = StepMeasurement(
-            "Y002", "D001", 5000, datetime(2026, 12, 7, 18)
-        )
+        ilk = StepMeasurement("Y001", "D001", 3000, datetime(2026, 12, 7, 10))
+        ikinci = StepMeasurement("Y002", "D001", 5000, datetime(2026, 12, 7, 18))
         ilk.mark_validated()
         ikinci.mark_validated()
-
-        sonuc = self.servis.update_daily_steps(
-            "I001", [ilk, ikinci], self.device
-        )
-
+        sonuc = self.servis.update_daily_steps("I001", [ilk, ikinci], self.device )
         self.assertIs(sonuc, self.hedef)
         self.assertEqual(self.hedef.current_value, 8000)
         self.assertEqual(self.hedef.status, "achieved")
-
     # Yinelenen kayıtların toplamı artırmadığını kontrol eder.
     def test_daily_steps_do_not_count_duplicates(self):
         measurement = self.make_step_measurement(3000)
-
-        self.servis.update_daily_steps(
-            "I001", [measurement, measurement], self.device
-        )
+        self.servis.update_daily_steps("I001", [measurement, measurement], self.device)
         self.assertEqual(self.hedef.current_value, 3000)
-
-        self.servis.update_daily_steps(
-            "I001", [measurement], self.device
-        )
+        self.servis.update_daily_steps("I001", [measurement], self.device)
         self.assertEqual(self.hedef.current_value, 3000)
         self.assertEqual(self.hedef.status, "active")
-
     # Başka günün ve ham ölçümlerin toplama katılmadığını kontrol eder.
     def test_daily_steps_ignore_other_dates_and_raw_records(self):
         gecerli = self.make_step_measurement(3000)
-
-        eski = StepMeasurement(
-            "Y003", "D001", 4000, datetime(2026, 12, 6, 18)
-        )
+        eski = StepMeasurement( "Y003", "D001", 4000, datetime(2026, 12, 6, 18))
         eski.mark_validated()
-
-        ham = StepMeasurement(
-            "Y004", "D001", 2000, datetime(2026, 12, 7, 19)
-        )
-
-        self.servis.update_daily_steps(
-            "I001", [gecerli, eski, ham], self.device
-        )
-
+        ham = StepMeasurement( "Y004", "D001", 2000, datetime(2026, 12, 7, 19))
+        self.servis.update_daily_steps( "I001", [gecerli, eski, ham], self.device)
         self.assertEqual(self.hedef.current_value, 3000)
         self.assertEqual(self.hedef.status, "active")
-
     # Aynı kimliğin farklı verilerle kullanılmasını reddeder.
     def test_daily_steps_reject_conflicting_measurement_ids(self):
         self.servis.update_progress("I001", 1000)
-
-        ilk = StepMeasurement(
-            "Y005", "D001", 3000, datetime(2026, 12, 7, 10)
-        )
-        ikinci = StepMeasurement(
-            "Y005", "D001", 5000, datetime(2026, 12, 7, 18)
-        )
+        ilk = StepMeasurement("Y005", "D001", 3000, datetime(2026, 12, 7, 10))
+        ikinci = StepMeasurement("Y005", "D001", 5000, datetime(2026, 12, 7, 18) )
         ilk.mark_validated()
         ikinci.mark_validated()
-
         with self.assertRaises(ValueError):
-            self.servis.update_daily_steps(
-                "I001", [ilk, ikinci], self.device
-            )
-
+            self.servis.update_daily_steps("I001", [ilk, ikinci], self.device)
         self.assertEqual(self.hedef.current_value, 1000)
         self.assertEqual(self.hedef.status, "active")
-
-                 
-                  
-
-
+# Uyku ölçümleri ile uyku hedefi arasındaki entegrasyonu kontrol eder.
+class TestSleepMeasurementIntegration(unittest.TestCase):
+    def setUp(self):
+        self.servis=GoalService(GoalRepository())
+        self.device=IntegrationTestDevice("D001","Gizem","Test cihazı",80,"paired")
+        self.hedef=self.servis.create_goal("sleep","I002","Gizem",8,date(2026,12,7),bedtime=time(23,30))
+    def make_sleep_measurement(self,measurement_id,value,stage,day=7):
+        measurement=SleepMeasurement(measurement_id,"D001",value,datetime(2026,12,day,22),sleep_stage=stage)
+        measurement.mark_validated()
+        return measurement
+    #Farklı uyku evrelerinin toplandıını ve uyanık sürenin çıkarıldığını kontrol eder.
+    def test_sleep_stages_are_summed(self):
+        measurements=[
+            self.make_sleep_measurement("U001",2,"deep"),
+            self.make_sleep_measurement("U002",3,"light"),
+            self.make_sleep_measurement("U003",2,"rem"),
+            self.make_sleep_measurement("U004",0.5,"awake")]
+        self.servis.update_sleep_duration("I002",measurements,self.device)
+        self.assertEqual(self.hedef.current_value,7)
+        self.assertEqual(self.hedef.status,"active")
+    #Aynı uyku ölçümünün iki kez sayılmadığını kontrol eder.
+    def test_sleep_measurements_do_not_count_duplicates(self):
+        measurement=self.make_sleep_measurement("U005",2,"deep")
+        self.servis.update_sleep_duration("I002",[measurement,measurement],self.device)
+        self.assertEqual(self.hedef.current_value,2)
+    #Başka tarihteki ve doğrulanmamış kayıtların hesaba katılmadığını kontrol eder.
+    def test_sleep_ignores_other_dates_and_raw_records(self):
+        valid=self.make_sleep_measurement("U006",2,"deep")
+        old=self.make_sleep_measurement("U007",3,"light",day=6)
+        raw=SleepMeasurement("U008","D001",4,datetime(2026,12,7,22),sleep_stage="rem")
+        self.servis.update_sleep_duration("I002",[valid,old,raw],self.device)
+        self.assertEqual(self.hedef.current_value,2)
+    #Aynı ölçüm kimliğinin farklı verilerle kullanılmasını reddeder.
+    def test_sleep_rejects_conflicting_measurement_ids(self):
+        self.servis.update_progress("I002",1)
+        first=self.make_sleep_measurement("U009",2,"deep")
+        second=self.make_sleep_measurement("U009",3,"light")
+        with self.assertRaises(ValueError):
+            self.servis.update_sleep_duration("I002",[first,second],self.device)
+            self.assserteq
+            (self.hedef.current_value,1)
+    #Toplam uyku süresi hedefe ulaştığında hedefin tamamlandığını kontrol eder.
+    def test_sleep_target_is_achieved(self):
+        measurements=[
+            self.make_sleep_measurement("U010",2,"deep"),
+            self.make_sleep_measurement("U0011",3,"light"),
+            self.make_sleep_measurement("U012",3,"rem")]
+        self.servis.update_sleep_duration("I002",measurements,self.device)
+        self.assertEqual(self.hedef.current_value,8)
+        self.assertEqual(self.hedef.status,"achieved")
+    #Başka bir cihaza ait uyku kaydının rededildiğini kontrol eder.
+    def test_sleep_rejects_wrong_device_measurement(self):
+        measurement=SleepMeasurement("U013","D002",2,datetime(2026,12,7,22),sleep_stage="deep")
+        measurement.mark_validated()
+        with self.assertRaises(ValueError):
+            self.servis.update_sleep_duration("I002",[measurement],self.device)
+        self.assertEqual(self.hedef.current_value,0)
+    #Duraklatılmış uyku hedefinin güncellenmediğini kontrol eder.
+    def test_sleep_paused_goal_rejects_update(self):
+        self.servis.pause_goal("I002")
+        measurement=self.make_sleep_measurement("U014",2,"deep")
+        with self.assertRaises(ValueError):
+            self.servis.update_sleep_duration("I002",[measurement],self.device)
+        self.assertEqual(self.hedef.current_value,0)
+        self.assertEqual(self.hedef.status,"paused")
+    # Toplam uyku süresinin 24 saati aşmasının reddedildiğini kontrol eder.
+    def test_sleep_total_over_24_hours_is_rejected(self):
+        measurements=[
+            self.make_sleep_measurement("U015",13,"deep"),
+            self.make_sleep_measurement("U016",12,"light")]
+        with self.assertRaises(ValueError):
+            self.servis.update_sleep_duration("I002",measurements,self.device)
+        self.assertEqual(self.hedef.current_value,0)
+    #Adım hedefinin uyku entegrasyonunda kullanılmasını reddeder.
+    def test_sleep_rejects_wrong_goal_type(self):
+        self.servis.create_goal("step","I003","Gizem",8000,date(2026,12,7),step_length=0.65)
+        with self.assertRaises(TypeError):
+            self.servis.update_sleep_duration("I003",[],self.device)
