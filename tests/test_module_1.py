@@ -67,6 +67,202 @@ class TestSmartRing(unittest.TestCase):
     def test_invalid_ring_size(self):
         with self.assertRaises(ValueError):
             SmartRing("R-004", "Ahmet", "Oura Ring", 80, "offline", 20)
+# WearableDeviceBase sınıfının ortak davranışlarını test eder
+class TestDeviceBase(unittest.TestCase):
+    # Soyut sınıftan doğrudan nesne üretilemediğini kontrol eder
+    def test_abstract_class_cannot_be_instantiated(self):
+        with self.assertRaises(TypeError):
+            WearableDeviceBase("W-300", "Ali", "Model X", 50, "offline")
+    # Geçerli durumların değiştirilemez tuple olduğunu kontrol eder
+    def test_valid_statuses_is_tuple(self):
+        self.assertIsInstance(WearableDeviceBase.VALID_STATUSES, tuple)
+        self.assertEqual(len(WearableDeviceBase.VALID_STATUSES), 4)
+    # Metin alanlarındaki baştaki ve sondaki boşlukların temizlendiğini kontrol eder
+    def test_text_fields_are_stripped(self):
+        device = SmartWatch("  W-301  ", "  Selin  ", "  Pixel Watch  ", 50, "offline", "LCD")
+        self.assertEqual(device.device_id, "W-301")
+        self.assertEqual(device.owner_name, "Selin")
+        self.assertEqual(device.model, "Pixel Watch")
+    # Metin olmayan cihaz kimliğinin reddedildiğini kontrol eder
+    def test_device_id_type_error(self):
+        for value in (5, None, 3.5, ["W-302"], True):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    SmartWatch(value, "Ali", "Model X", 50, "offline", "LCD")
+    # Boş cihaz kimliğinin reddedildiğini kontrol eder
+    def test_device_id_empty_value_error(self):
+        for value in ("", " ", "   "):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    SmartWatch(value, "Ali", "Model X", 50, "offline", "LCD")
+    # Boş sahip adının reddedildiğini kontrol eder
+    def test_owner_name_empty_value_error(self):
+        with self.assertRaises(ValueError) as context:
+            SmartWatch("W-304", "  ", "Model X", 50, "offline", "LCD")
+        self.assertEqual(str(context.exception), "owner_name boş olamaz")
+    # Sahip adının sonradan geçerli değerle değiştirilebildiğini kontrol eder
+    def test_owner_name_setter_updates_value(self):
+        device = SmartWatch("W-305", "Ali", "Model X", 50, "offline", "LCD")
+        device.owner_name = "  Mehmet "
+        self.assertEqual(device.owner_name, "Mehmet")
+    # Tam sayı olmayan pil değerlerinin reddedildiğini kontrol eder
+    def test_battery_type_error(self):
+        for value in ("50", 50.5, True, False, None, [50]):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    SmartWatch("W-309", "Ali", "Model X", value, "offline", "LCD")
+    # Aralık dışındaki pil değerlerinin reddedildiğini kontrol eder
+    def test_battery_range_error(self):
+        for value in (-1, 101, 500, -100):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    SmartWatch("W-310", "Ali", "Model X", value, "offline", "LCD")
+    # Pil sınır değerlerinin kabul edildiğini kontrol eder
+    def test_battery_boundaries_are_valid(self):
+        self.assertEqual(SmartWatch("W-311", "Ali", "Model X", 0, "offline", "LCD").battery_level, 0)
+        self.assertEqual(SmartWatch("W-312", "Ali", "Model X", 100, "offline", "LCD").battery_level, 100)
+    # Pil hata mesajlarının doğru olduğunu kontrol eder
+    def test_battery_error_messages(self):
+        with self.assertRaises(TypeError) as context:
+            SmartWatch("W-313", "Ali", "Model X", "50", "offline", "LCD")
+        self.assertEqual(str(context.exception), "Pil seviyesi tam sayı olmalı")
+        with self.assertRaises(ValueError) as context:
+            SmartWatch("W-314", "Ali", "Model X", 150, "offline", "LCD")
+        self.assertEqual(str(context.exception), "Pil seviyesi 0 ile 100 arasında olmalı")
+    # Geçersiz pil değerinin eski değeri bozmadığını kontrol eder
+    def test_battery_invalid_keeps_old_value(self):
+        device = SmartWatch("W-315", "Ali", "Model X", 64, "offline", "LCD")
+        with self.assertRaises(ValueError):
+            device.battery_level = 101
+        self.assertEqual(device.battery_level, 64)
+    # Durum metin değilse TypeError verildiğini kontrol eder
+    def test_status_type_error(self):
+        for value in (1, None, ["paired"], True):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    SmartWatch("W-316", "Ali", "Model X", 50, value, "LCD")
+    # Geçersiz durumun reddedildiğini kontrol eder
+    def test_status_invalid_value_error(self):
+        for value in ("ofline", "PAIRED", "", "active"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    SmartWatch("W-317", "Ali", "Model X", 50, value, "LCD")
+    # Tüm geçerli durumların kabul edildiğini kontrol eder
+    def test_all_valid_statuses_are_accepted(self):
+        for status in WearableDeviceBase.VALID_STATUSES:
+            with self.subTest(status=status):
+                self.assertEqual(SmartWatch("W-319", "Ali", "Model X", 50, status, "LCD").status, status)
+    # Retired olmadan durumun serbestçe değişebildiğini kontrol eder
+    def test_status_can_change_before_retired(self):
+        device = SmartWatch("W-320", "Ali", "Model X", 50, "paired", "LCD")
+        device.status = "syncing"
+        device.status = "offline"
+        self.assertEqual(device.status, "offline")
+    # Retired cihazın durumunun hiçbir değere değişmediğini kontrol eder
+    def test_retired_status_never_changes(self):
+        device = SmartWatch("W-321", "Ali", "Model X", 50, "retired", "LCD")
+        for status in ("paired", "syncing", "offline", "retired"):
+            with self.subTest(status=status):
+                with self.assertRaises(ValueError):
+                    device.status = status
+        self.assertEqual(device.status, "retired")
+    # Retired hata mesajının doğru olduğunu kontrol eder
+    def test_retired_error_message(self):
+        device = SmartWatch("W-322", "Ali", "Model X", 50, "paired", "LCD")
+        device.status = "retired"
+        with self.assertRaises(ValueError) as context:
+            device.status = "paired"
+        self.assertEqual(str(context.exception), "Kullanımdan kaldırılmış cihazın durumu değiştirilemez")
+    # Pil eşiğin altındaysa düşük sayıldığını kontrol eder
+    def test_is_low_battery_true(self):
+        for level in (0, 5, 19):
+            with self.subTest(level=level):
+                self.assertTrue(SmartWatch("W-323", "Ali", "Model X", level, "paired", "LCD").is_low_battery())
+    # Pil eşiğe eşit veya üstündeyse düşük sayılmadığını kontrol eder
+    def test_is_low_battery_false(self):
+        for level in (20, 21, 50, 100):
+            with self.subTest(level=level):
+                self.assertFalse(SmartWatch("W-324", "Ali", "Model X", level, "paired", "LCD").is_low_battery())
+    # Özel eşik değerinin kullanılabildiğini kontrol eder
+    def test_is_low_battery_custom_threshold(self):
+        device = SmartWatch("W-325", "Ali", "Model X", 40, "paired", "LCD")
+        self.assertTrue(device.is_low_battery(50))
+        self.assertFalse(device.is_low_battery(40))
+        self.assertFalse(device.is_low_battery(30))
+    # Tam sayı olmayan eşik değerinin reddedildiğini kontrol eder
+    def test_is_low_battery_threshold_type_error(self):
+        device = SmartWatch("W-326", "Ali", "Model X", 40, "paired", "LCD")
+        for value in ("20", 20.5, True, None):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    device.is_low_battery(value)
+    # Geçerli pil güncellemesinin değeri değiştirdiğini kontrol eder
+    def test_update_battery_valid(self):
+        device = SmartWatch("W-328", "Ali", "Model X", 40, "paired", "LCD")
+        device.update_battery(95)
+        self.assertEqual(device.battery_level, 95)
+    # Retired kontrolünün durumu doğru yansıttığını kontrol eder
+    def test_is_retired(self):
+        self.assertFalse(SmartWatch("W-330", "Ali", "Model X", 50, "paired", "LCD").is_retired())
+        self.assertTrue(SmartWatch("W-331", "Ali", "Model X", 50, "retired", "LCD").is_retired())
+    # Aktif durumların doğru ayırt edildiğini kontrol eder
+    def test_is_active(self):
+        expected = {"paired": True, "syncing": True, "offline": False, "retired": False}
+        for status, result in expected.items():
+            with self.subTest(status=status):
+                self.assertEqual(SmartWatch("W-332", "Ali", "Model X", 50, status, "LCD").is_active(), result)
+    # Pil kategorilerinin sınır değerlerde doğru hesaplandığını kontrol eder
+    def test_battery_category(self):
+        expected = {0: "critical", 9: "critical", 10: "low", 19: "low", 20: "normal", 79: "normal", 80: "full", 100: "full"}
+        for level, category in expected.items():
+            with self.subTest(level=level):
+                self.assertEqual(SmartWatch("W-333", "Ali", "Model X", level, "paired", "LCD").battery_category(), category)
+    # Soyut sınıf üzerinden from_dict ile nesne üretilemediğini kontrol eder
+    def test_base_from_dict_cannot_build_abstract_class(self):
+        data = {"device_id": "W-335", "owner_name": "Ali", "model": "M", "battery_level": 50, "status": "offline"}
+        with self.assertRaises(TypeError):
+            WearableDeviceBase.from_dict(data)
+    # Base from_dict sözlük olmayan veride hata verdiğini kontrol eder
+    def test_base_from_dict_not_dict(self):
+        with self.assertRaises(TypeError):
+            WearableDeviceBase.from_dict(["W-336"])
+    # Geçerli durumların tuple olarak döndüğünü kontrol eder
+    def test_get_valid_statuses(self):
+        statuses = WearableDeviceBase.get_valid_statuses()
+        self.assertEqual(statuses, ("paired", "syncing", "offline", "retired"))
+        self.assertIsInstance(statuses, tuple)
+    # Yüzde kontrolünün geçerli değerlerde True döndüğünü kontrol eder
+    def test_is_valid_percentage_true(self):
+        for value in (0, 1, 50, 100):
+            with self.subTest(value=value):
+                self.assertTrue(WearableDeviceBase.is_valid_percentage(value))
+    # Yüzde kontrolünün geçersiz değerlerde False döndüğünü kontrol eder
+    def test_is_valid_percentage_false(self):
+        for value in (-1, 101, 5.5, "50", True, None):
+            with self.subTest(value=value):
+                self.assertFalse(WearableDeviceBase.is_valid_percentage(value))
+    # Metin doğrulamanın boşlukları temizleyip döndürdüğünü kontrol eder
+    def test_validate_text_returns_stripped(self):
+        self.assertEqual(WearableDeviceBase.validate_text("  Ali ", "owner_name"), "Ali")
+    # Metin doğrulamanın alan adını hata mesajına eklediğini kontrol eder
+    def test_validate_text_uses_field_name(self):
+        with self.assertRaises(TypeError) as context:
+            WearableDeviceBase.validate_text(5, "model")
+        self.assertEqual(str(context.exception), "model metin olmalı")
+        with self.assertRaises(ValueError) as context:
+            WearableDeviceBase.validate_text("  ", "model")
+        self.assertEqual(str(context.exception), "model boş olamaz")
+    # Anahtar doğrulamanın tam ve doğru sözlükte hata vermediğini kontrol eder
+    def test_validate_keys_valid(self):
+        self.assertIsNone(WearableDeviceBase.validate_keys({"a": 1, "b": 2}, ("a", "b")))
+    # Anahtar doğrulamanın fazla ve eksik alan mesajlarını kontrol eder
+    def test_validate_keys_missing_and_unknown(self):
+        with self.assertRaises(ValueError) as context:
+            WearableDeviceBase.validate_keys({"a": 1, "z": 2}, ("a", "b"))
+        self.assertEqual(str(context.exception), "Geçersiz alan: z")
+        with self.assertRaises(ValueError) as context:
+            WearableDeviceBase.validate_keys({"a": 1}, ("a", "b"))
+        self.assertEqual(str(context.exception), "Eksik giriş yaptınız")
 # DeviceRepository sınıfını test eder
 class TestDeviceRepository(unittest.TestCase):
     # Her testten önce boş bir repo hazırlar
