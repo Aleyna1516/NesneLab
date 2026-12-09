@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.module_2.base import MeasurementBase
 from app.module_2.exceptions import (
@@ -12,9 +12,11 @@ from app.module_2.exceptions import (
 )
 from app.module_2.implementations import (
     HeartRateMeasurement,
+    MeasurementService,
     SleepMeasurement,
     StepMeasurement,
 )
+from app.module_2.repository import MeasurementRepository
 
 
 # MeasurementBase soyut sinifi, kapsulleme ve durum gecislerini test eder.
@@ -297,6 +299,191 @@ class TestSleepMeasurement(unittest.TestCase):
         self.assertEqual(restored.sleep_stage, "rem")
         self.assertEqual(restored.target_hours, 8.5)
 
+# MeasurementRepository sinifinin CRUD ve filtreleme islemlerini test eder.
+class TestMeasurementRepository(unittest.TestCase):
+    # Her testten once bos repository ve ornek olcumler hazirlar.
+    def setUp(self) -> None:
+        self.repo = MeasurementRepository()
+        self.base_time = datetime(2026, 12, 9, 10, 0, 0)
+        self.step = StepMeasurement("M-1", "DEV-1", 8000, self.base_time)
+        self.hr = HeartRateMeasurement("M-2", "DEV-1", 75, self.base_time + timedelta(hours=2))
+        self.sleep = SleepMeasurement("M-3", "DEV-2", 7.5, self.base_time - timedelta(days=1))
 
+    # Kayit ekleme, ID ile bulma ve tekrar ekleme hatalarini test eder.
+    def test_add_get_find_and_duplicate(self) -> None:
+        self.repo.add(self.step)
+        self.assertEqual(self.repo.count(), 1)
+        self.assertTrue(self.repo.exists("M-1"))
+        self.assertEqual(self.repo.get_by_id("M-1"), self.step)
+        self.assertIsNone(self.repo.find_by_id("YOK"))
+
+        with self.assertRaises(DuplicateMeasurementError):
+            self.repo.add(self.step)
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.add("gecersiz_nesne")
+        with self.assertRaises(MeasurementNotFoundError):
+            self.repo.get_by_id("YOK")
+
+    # Kayit guncelleme, silme ve temizleme islemlerini test eder.
+    def test_update_delete_and_clear(self) -> None:
+        self.repo.add(self.step)
+        self.step.mark_validated()
+        self.repo.update(self.step)
+        self.assertEqual(self.repo.get_by_id("M-1").status, "validated")
+
+        deleted = self.repo.delete("M-1")
+        self.assertEqual(deleted.measurement_id, "M-1")
+        self.assertEqual(self.repo.count(), 0)
+
+        with self.assertRaises(MeasurementNotFoundError):
+            self.repo.delete("M-1")
+        with self.assertRaises(MeasurementNotFoundError):
+            self.repo.update(self.hr)
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.update("gecersiz_nesne")
+
+        self.repo.add(self.hr)
+        self.repo.add(self.sleep)
+        self.repo.clear()
+        self.assertEqual(self.repo.count(), 0)
+
+    # Cihaza, tarih araligina, duruma ve ture gore filtrelemeyi test eder.
+    def test_repository_filters_and_sorting(self) -> None:
+        self.repo.add(self.step)
+        self.repo.add(self.hr)
+        self.repo.add(self.sleep)
+
+        all_items = self.repo.get_all()
+        self.assertEqual([m.measurement_id for m in all_items], ["M-3", "M-1", "M-2"])
+
+        dev1_items = self.repo.filter_by_device("DEV-1")
+        self.assertEqual(len(dev1_items), 2)
+        self.assertEqual(self.repo.get_latest_by_device("DEV-1").measurement_id, "M-2")
+        self.assertIsNone(self.repo.get_latest_by_device("DEV-999"))
+
+        ranged = self.repo.filter_by_date_range(
+            self.base_time - timedelta(hours=1),
+            self.base_time + timedelta(hours=3),
+        )
+        self.assertEqual(len(ranged), 2)
+
+        self.step.mark_validated()
+        self.assertEqual(len(self.repo.filter_by_status("validated")), 1)
+        self.assertEqual(len(self.repo.filter_by_type(SleepMeasurement)), 1)
+        self.assertEqual(len(self.repo.export_all_as_dicts()), 3)
+
+    # Gecersiz filtre parametrelerinde istisna firlatildigini test eder.
+    def test_repository_invalid_filter_arguments(self) -> None:
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_device("")
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_date_range(self.base_time, self.base_time - timedelta(days=1))
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_status("gecersiz_durum")
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_type(dict)
+
+
+# MeasurementService sinifinin is kurallarini ve analiz metotlarini test eder.
+class TestMeasurementService(unittest.TestCase):
+    # Her testten once repository, cihaz kontrolcusu ve servisi hazirlar.
+    def setUp(self) -> None:
+        self.repo = MeasurementRepository()
+        self.paired_devices = {"DEV-1", "DEV-2"}
+        self.service = MeasurementService(
+            repository=self.repo,
+            device_checker=lambda dev_id: dev_id in self.paired_devices,
+        )
+        self.now = datetime(2026, 12, 9, 14, 0, 0)
+
+    # Gecersiz repository veya eslesmemis cihazla kayit engellemesini test eder.
+    def test_service_init_and_device_pairing_check(self) -> None:
+        with self.assertRaises(InvalidMeasurementValueError):
+            MeasurementService(repository="gecersiz_repo")
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.service.record_measurement("gecersiz_olcum")
+        with self.assertRaises(DeviceNotPairedError):
+            self.service.create_step_measurement("S-ERR", "DEV-999", 5000, self.now)
+
+    # Olcum olusturma, dogrulama, reddetme, getirme ve silme akisini test eder.
+    def test_create_validate_reject_and_delete(self) -> None:
+        s1 = self.service.create_step_measurement("S-1", "DEV-1", 9000, self.now)
+        hr_bad = self.service.create_heart_rate_measurement("HR-BAD", "DEV-1", 250, self.now)
+        slp = self.service.create_sleep_measurement("SLP-1", "DEV-2", 8.0, self.now)
+
+        self.assertEqual(self.service.validate_measurement("S-1").status, "validated")
+        self.assertEqual(self.service.validate_measurement("HR-BAD").status, "rejected")
+        self.assertEqual(self.service.reject_measurement("SLP-1").status, "rejected")
+        self.assertEqual(self.service.get_measurement("S-1").measurement_id, s1.measurement_id)
+        self.assertEqual(len(self.service.list_by_device("DEV-1")), 2)
+
+        self.service.delete_measurement("HR-BAD")
+        self.assertFalse(self.repo.exists(hr_bad.measurement_id))
+        self.assertTrue(self.repo.exists(slp.measurement_id))
+
+    # Tekil ve tarihe bagli toplu arsivleme kurallarini test eder.
+    def test_archive_single_and_old_measurements(self) -> None:
+        old_valid = self.service.create_step_measurement("OLD-V", "DEV-1", 7000, self.now - timedelta(days=10))
+        self.service.validate_measurement(old_valid.measurement_id)
+        self.service.create_step_measurement("OLD-RAW", "DEV-1", 6000, self.now - timedelta(days=10))
+        recent = self.service.create_step_measurement("NEW-V", "DEV-1", 8000, self.now)
+        self.service.validate_measurement(recent.measurement_id)
+
+        archived_count = self.service.archive_old_measurements(self.now - timedelta(days=5))
+        self.assertEqual(archived_count, 1)
+        self.assertEqual(self.service.get_measurement("OLD-V").status, "archived")
+        self.assertEqual(self.service.get_measurement("OLD-RAW").status, "raw")
+
+        self.service.archive_measurement("NEW-V")
+        self.assertEqual(self.service.get_measurement("NEW-V").status, "archived")
+
+    # Gunluk ozet ve haftalik ortalama hesaplamalarini test eder.
+    def test_daily_summary_and_weekly_average(self) -> None:
+        self.service.create_step_measurement("S-1", "DEV-1", 8000, self.now)
+        self.service.create_step_measurement("S-2", "DEV-1", 10000, self.now - timedelta(hours=2))
+        self.service.create_step_measurement("S-OLD", "DEV-1", 20000, self.now - timedelta(days=10))
+        self.service.create_step_measurement("S-RAW", "DEV-1", 5000, self.now - timedelta(days=1))
+        self.service.create_heart_rate_measurement("H-1", "DEV-1", 80, self.now)
+        self.service.create_heart_rate_measurement("H-BAD", "DEV-1", 250, self.now)
+
+        for mid in ("S-1", "S-2", "S-OLD", "H-1", "H-BAD"):
+            self.service.validate_measurement(mid)
+
+        daily = self.service.generate_daily_summary(self.now, device_id="DEV-1")
+        self.assertEqual(daily["total_records"], 4)
+        self.assertEqual(daily["validated_count"], 3)
+        self.assertEqual(daily["averages_by_type"]["StepMeasurement"], 9000.0)
+        self.assertEqual(daily["averages_by_type"]["HeartRateMeasurement"], 80.0)
+
+        weekly_steps = self.service.calculate_weekly_average(self.now, StepMeasurement, device_id="DEV-1")
+        self.assertEqual(weekly_steps, 9000.0)
+
+        no_sleep = self.service.calculate_weekly_average(self.now, SleepMeasurement, device_id="DEV-1")
+        self.assertIsNone(no_sleep)
+
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.service.calculate_weekly_average(self.now, str)
+
+    # Cok bicimlilik metotlarinin (validate_batch ve build_polymorphic_summaries) calismasini test eder.
+    def test_polymorphic_batch_validation_and_summaries(self) -> None:
+        m1 = self.service.create_step_measurement("P-1", "DEV-1", 10500, self.now)
+        m2 = self.service.create_heart_rate_measurement("P-2", "DEV-1", 260, self.now)
+        m3 = self.service.create_sleep_measurement("P-3", "DEV-2", 8.0, self.now)
+
+        batch = self.service.validate_batch([m1, m2, m3])
+        self.assertEqual(len(batch["validated"]), 2)
+        self.assertEqual(len(batch["rejected"]), 1)
+        self.assertEqual(batch["rejected"][0].measurement_id, "P-2")
+
+        summaries = self.service.build_polymorphic_summaries([m1, m2, m3])
+        self.assertEqual(len(summaries), 3)
+        self.assertEqual(summaries[0]["unit"], "adim")
+        self.assertEqual(summaries[1]["unit"], "bpm")
+        self.assertEqual(summaries[2]["unit"], "saat")
+
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.service.validate_batch(["gecersiz"])
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.service.build_polymorphic_summaries(["gecersiz"])
 if __name__ == "__main__":
     unittest.main()

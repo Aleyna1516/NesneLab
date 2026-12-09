@@ -41,6 +41,50 @@ class TestSmartWatch(unittest.TestCase):
         watch = SmartWatch("W-007", "Deniz", "Garmin Venu", 45, "retired", "e-ink")
         with self.assertRaises(ValueError):
             watch.status = "paired"
+    # Metin olmayan ekran türünün TypeError verdiğini kontrol eder
+    def test_invalid_screen_type_type(self):
+        for screen in (None, 5, ["LCD"], True):
+            with self.subTest(screen=screen):
+                with self.assertRaises(TypeError):
+                    SmartWatch("W-051", "Hakan", "Huawei GT", 66, "offline", screen)
+    # Geçersiz ekran türü metinlerinin ValueError verdiğini kontrol eder
+    def test_invalid_screen_type_value(self):
+        for screen in ("OLED", "", "amoled", "IPS"):
+            with self.subTest(screen=screen):
+                with self.assertRaises(ValueError):
+                    SmartWatch("W-052", "Hakan", "Huawei GT", 66, "offline", screen)
+    # Tüm geçerli ekran türlerinin kabul edildiğini kontrol eder
+    def test_valid_screen_types(self):
+        for screen in SmartWatch.VALID_SCREENS:
+            with self.subTest(screen=screen):
+                watch = SmartWatch("W-053", "Aleyna", "Galaxy Watch", 70, "paired", screen)
+                self.assertEqual(watch.screen_type, screen)
+    # Akıllı saatin özet metnini doğru ürettiğini kontrol eder
+    def test_get_info(self):
+        watch = SmartWatch("W-054", "Aleyna", "Galaxy Watch", 80, "paired", "AMOLED")
+        self.assertEqual(watch.get_info(), "SmartWatch Galaxy Watch (Aleyna - Pil: 80% - Ekran: AMOLED)")
+    # Akıllı saatin tahmini kullanım süresini doğru hesapladığını kontrol eder
+    def test_estimated_usage_hours(self):
+        watch = SmartWatch("W-055", "Can", "Apple Watch", 80, "paired", "LCD")
+        empty_watch = SmartWatch("W-056", "Can", "Apple Watch", 0, "offline", "e-ink")
+        self.assertEqual(watch.estimated_usage_hours(), 40.0)
+        self.assertEqual(empty_watch.estimated_usage_hours(), 0.0)
+    # Akıllı saatin sözlüğe dönüşümünü ve sözlükten yeniden üretimini kontrol eder
+    def test_to_dict_and_from_dict(self):
+        watch = SmartWatch("W-057", "Selin", "Garmin Venu", 65, "syncing", "AMOLED")
+        data = watch.to_dict()
+        self.assertEqual(data, {"device_id": "W-057", "owner_name": "Selin", "model": "Garmin Venu", "battery_level": 65, "status": "syncing", "screen_type": "AMOLED"})
+        restored = SmartWatch.from_dict(data)
+        self.assertIsInstance(restored, SmartWatch)
+        self.assertEqual(restored.to_dict(), data)
+    # Akıllı saat sözlüğünde eksik veya fazla alan varsa hata verdiğini kontrol eder
+    def test_from_dict_invalid_keys(self):
+        missing_data = {"device_id": "W-058", "owner_name": "Ali", "model": "Watch", "battery_level": 50, "status": "offline"}
+        extra_data = {"device_id": "W-058", "owner_name": "Ali", "model": "Watch", "battery_level": 50, "status": "offline", "screen_type": "LCD", "color": "black"}
+        with self.assertRaises(ValueError):
+            SmartWatch.from_dict(missing_data)
+        with self.assertRaises(ValueError):
+            SmartWatch.from_dict(extra_data)
 # FitnessBand sınıfını test eder
 class TestFitnessBand(unittest.TestCase):
     # Fitness Bilekliğinin doğru oluşturulmasını test eder
@@ -54,6 +98,40 @@ class TestFitnessBand(unittest.TestCase):
     def test_invalid_water_resistance(self):
         with self.assertRaises(TypeError):
             FitnessBand("B-003", "Ece", "Mi Band", 80, "offline", "evet")
+    # Bool olmayan su geçirmezlik değerlerinin TypeError verdiğini kontrol eder
+    def test_invalid_water_resistance_types(self):
+        for value in (0, 1, None, [True]):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    FitnessBand("B-004", "Ece", "Mi Band", 75, "offline", value)
+    # Bilekliğin özet metnini su geçirmezlik durumuna göre doğru ürettiğini kontrol eder
+    def test_get_info(self):
+        resistant = FitnessBand("B-005", "Kaan", "FitBit", 90, "paired", True)
+        non_resistant = FitnessBand("B-006", "Ece", "Mi Band", 40, "offline", False)
+        self.assertEqual(resistant.get_info(), "FitnessBand FitBit (Kaan - Pil: 90% - Su geçirmez)")
+        self.assertEqual(non_resistant.get_info(), "FitnessBand Mi Band (Ece - Pil: 40% - Su geçirmez değil)")
+    # Bilekliğin tahmini kullanım süresini doğru hesapladığını kontrol eder
+    def test_estimated_usage_hours(self):
+        band = FitnessBand("B-007", "Kaan", "Mi Band", 55, "paired", True)
+        empty_band = FitnessBand("B-008", "Kaan", "Mi Band", 0, "offline", False)
+        self.assertEqual(band.estimated_usage_hours(), 55.0)
+        self.assertEqual(empty_band.estimated_usage_hours(), 0.0)
+    # Bilekliğin sözlüğe dönüşümünü ve sözlükten yeniden üretimini kontrol eder
+    def test_to_dict_and_from_dict(self):
+        band = FitnessBand("B-009", "Aleyna", "Mi Band 9", 72, "paired", False)
+        data = band.to_dict()
+        self.assertEqual(data, {"device_id": "B-009", "owner_name": "Aleyna", "model": "Mi Band 9", "battery_level": 72, "status": "paired", "water_resistant": False})
+        restored = FitnessBand.from_dict(data)
+        self.assertIsInstance(restored, FitnessBand)
+        self.assertEqual(restored.to_dict(), data)
+    # Bileklik sözlüğünde eksik veya fazla alan varsa hata verdiğini kontrol eder
+    def test_from_dict_invalid_keys(self):
+        missing_data = {"device_id": "B-010", "owner_name": "Ece", "model": "FitBit", "battery_level": 60, "status": "offline"}
+        extra_data = {"device_id": "B-010", "owner_name": "Ece", "model": "FitBit", "battery_level": 60, "status": "offline", "water_resistant": True, "strap": "silicone"}
+        with self.assertRaises(ValueError):
+            FitnessBand.from_dict(missing_data)
+        with self.assertRaises(ValueError):
+            FitnessBand.from_dict(extra_data)
 # SmartRing sınıfını test eder
 class TestSmartRing(unittest.TestCase):
     # Akıllı yüzüğün doğru oluşturulmasını test eder
@@ -67,6 +145,48 @@ class TestSmartRing(unittest.TestCase):
     def test_invalid_ring_size(self):
         with self.assertRaises(ValueError):
             SmartRing("R-004", "Ahmet", "Oura Ring", 80, "offline", 20)
+    # Yüzük ölçüsü sınır değerlerinin kabul edildiğini kontrol eder
+    def test_ring_size_boundaries_valid(self):
+        self.assertEqual(SmartRing("R-005", "Zeynep", "Oura Ring", 70, "paired", 5).ring_size, 5)
+        self.assertEqual(SmartRing("R-006", "Zeynep", "Oura Ring", 70, "paired", 15).ring_size, 15)
+    # Aralık dışındaki yüzük ölçülerinin ValueError verdiğini kontrol eder
+    def test_ring_size_out_of_range(self):
+        for size in (4, 16, 0, -5):
+            with self.subTest(size=size):
+                with self.assertRaises(ValueError):
+                    SmartRing("R-007", "Ahmet", "Galaxy Ring", 60, "offline", size)
+    # Tam sayı olmayan yüzük ölçülerinin TypeError verdiğini kontrol eder
+    def test_ring_size_type_error(self):
+        for size in ("8", 8.5, True, False, None):
+            with self.subTest(size=size):
+                with self.assertRaises(TypeError):
+                    SmartRing("R-008", "Ahmet", "Galaxy Ring", 60, "offline", size)
+    # Akıllı yüzüğün özet metnini doğru ürettiğini kontrol eder
+    def test_get_info(self):
+        ring = SmartRing("R-009", "Zeynep", "Galaxy Ring", 60, "paired", 9)
+        self.assertEqual(ring.get_info(), "SmartRing Galaxy Ring (Zeynep - Pil: 60% - Yüzük ölçüsü: 9)")
+    # Akıllı yüzüğün tahmini kullanım süresini doğru hesapladığını kontrol eder
+    def test_estimated_usage_hours(self):
+        ring = SmartRing("R-010", "Ayşe", "Oura Ring", 60, "paired", 10)
+        empty_ring = SmartRing("R-011", "Ayşe", "Oura Ring", 0, "offline", 7)
+        self.assertEqual(ring.estimated_usage_hours(), 90.0)
+        self.assertEqual(empty_ring.estimated_usage_hours(), 0.0)
+    # Akıllı yüzüğün sözlüğe dönüşümünü ve sözlükten yeniden üretimini kontrol eder
+    def test_to_dict_and_from_dict(self):
+        ring = SmartRing("R-012", "Aleyna", "Oura Ring", 85, "syncing", 7)
+        data = ring.to_dict()
+        self.assertEqual(data, {"device_id": "R-012", "owner_name": "Aleyna", "model": "Oura Ring", "battery_level": 85, "status": "syncing", "ring_size": 7})
+        restored = SmartRing.from_dict(data)
+        self.assertIsInstance(restored, SmartRing)
+        self.assertEqual(restored.to_dict(), data)
+    # Akıllı yüzük sözlüğünde eksik veya fazla alan varsa hata verdiğini kontrol eder
+    def test_from_dict_invalid_keys(self):
+        missing_data = {"device_id": "R-013", "owner_name": "Ayşe", "model": "Oura Ring", "battery_level": 50, "status": "offline"}
+        extra_data = {"device_id": "R-013", "owner_name": "Ayşe", "model": "Oura Ring", "battery_level": 50, "status": "offline", "ring_size": 8, "material": "titanium"}
+        with self.assertRaises(ValueError):
+            SmartRing.from_dict(missing_data)
+        with self.assertRaises(ValueError):
+            SmartRing.from_dict(extra_data)
 # WearableDeviceBase sınıfının ortak davranışlarını test eder
 class TestDeviceBase(unittest.TestCase):
     # Soyut sınıftan doğrudan nesne üretilemediğini kontrol eder
@@ -196,6 +316,13 @@ class TestDeviceBase(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(TypeError):
                     device.is_low_battery(value)
+    # Aralık dışındaki eşik değerinin reddedildiğini kontrol eder
+    def test_is_low_battery_threshold_range_error(self):
+        device = SmartWatch("W-327", "Ali", "Model X", 40, "paired", "LCD")
+        for value in (-1, 101):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    device.is_low_battery(value)
     # Geçerli pil güncellemesinin değeri değiştirdiğini kontrol eder
     def test_update_battery_valid(self):
         device = SmartWatch("W-328", "Ali", "Model X", 40, "paired", "LCD")
@@ -255,6 +382,12 @@ class TestDeviceBase(unittest.TestCase):
     # Anahtar doğrulamanın tam ve doğru sözlükte hata vermediğini kontrol eder
     def test_validate_keys_valid(self):
         self.assertIsNone(WearableDeviceBase.validate_keys({"a": 1, "b": 2}, ("a", "b")))
+    # Anahtar doğrulamanın sözlük olmayan veride TypeError verdiğini kontrol eder
+    def test_validate_keys_type_error(self):
+        for invalid in ("metin", ["device_id", "owner_name"], None):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(TypeError):
+                    WearableDeviceBase.validate_keys(invalid, ("device_id", "owner_name"))
     # Anahtar doğrulamanın fazla ve eksik alan mesajlarını kontrol eder
     def test_validate_keys_missing_and_unknown(self):
         with self.assertRaises(ValueError) as context:
@@ -339,6 +472,32 @@ class TestDeviceRepository(unittest.TestCase):
         self._repository.add(band)
         all_devices = self._repository.get_all()
         self.assertEqual(len(all_devices), 2)
+    # Depoda cihaz varlık kontrolünün doğru çalıştığını test eder
+    def test_exists(self):
+        watch = SmartWatch("W-107", "Aleyna", "Galaxy Watch", 70, "offline", "AMOLED")
+        self._repository.add(watch)
+        self.assertTrue(self._repository.exists("W-107"))
+        self.assertTrue(self._repository.exists("  W-107  "))
+        self.assertFalse(self._repository.exists("W-999"))
+        with self.assertRaises(ValueError):
+            self._repository.exists("   ")
+        with self.assertRaises(TypeError):
+            self._repository.exists(107)
+    # Cihaz türüne göre filtrelemenin doğru çalıştığını test eder
+    def test_filter_by_type(self):
+        watch = SmartWatch("W-108", "Aleyna", "Galaxy Watch", 80, "paired", "AMOLED")
+        band = FitnessBand("B-205", "Can", "Mi Band", 60, "paired", True)
+        ring = SmartRing("R-303", "Deniz", "Oura Ring", 75, "offline", 8)
+        self._repository.add(watch)
+        self._repository.add(band)
+        self._repository.add(ring)
+        self.assertEqual(self._repository.filter_by_type(SmartWatch), [watch])
+        self.assertEqual(self._repository.filter_by_type(FitnessBand), [band])
+        self.assertEqual(len(self._repository.filter_by_type(WearableDeviceBase)), 3)
+        for invalid_type in (int, "SmartWatch", None):
+            with self.subTest(invalid_type=invalid_type):
+                with self.assertRaises(TypeError):
+                    self._repository.filter_by_type(invalid_type)
 # DeviceService sınıfını test eder
 class TestDeviceService(unittest.TestCase):
     # Her testten önce boş bir depo ve servis hazırlar

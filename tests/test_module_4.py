@@ -3,6 +3,10 @@ from datetime import datetime
 from app.module_4.base import AlertBase
 from app.module_4.implementations import BatteryAlert,GoalReminderAlert,AbnormalValueAlert
 from app.module_4.repository import AlertRepository , AlertService,AlertController
+from app.module_1.implementations import SmartWatch
+from app.module_2.implementations import HeartRateMeasurement
+from app.module_3.implementations import DailyStepGoal
+from datetime import date
 
 # Uyarı nesnelerinin oluşturulmasını ve özelliklerini test eder.
 class TestAlertCreation (unittest.TestCase):
@@ -289,4 +293,47 @@ class TestAlertController(unittest.TestCase):
         controller.create_alert(alert)
         controller.update_status(1,"Resolved")
         update_alert=controller.get_alert(1)
-        self.assertEqual(update_alert.status,"Resolved")       
+        self.assertEqual(update_alert.status,"Resolved")  
+# Uyarı modülünün diğer modüllerle uyumlu çalışmasını test eder.
+class TestAlertIntegration(unittest.TestCase):
+    # Düşük pil seviyesine sahip cihazdan batarya uyarısı oluşturulmasını test eder.
+    def test_create_alert_from_device(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        device=SmartWatch("W-001","Ayşe","Galaxy Watch",15,"paired","AMOLED")
+        battery_alert=controller.create_alert_from_device(1,device,datetime(2026,12,1))
+        self.assertIsInstance(battery_alert,BatteryAlert)
+        self.assertEqual(battery_alert.device_id,"W-001")
+        self.assertEqual(battery_alert.owner_name,"Ayşe")
+        self.assertEqual(battery_alert.priority,"High")
+        self.assertEqual(battery_alert.status,"New")
+    # Doğrulanmış anormal ölçümden otomatik uyarı oluşturulmasını test eder.
+    def test_create_alert_from_measurement(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)  
+        device=SmartWatch("W-001","Ayşe","Galaxy Watch",15,"paired","AMOLED")
+        measurement=HeartRateMeasurement("M-001","W-001",185,datetime(2026,12,1)) 
+        measurement.mark_validated() 
+        abnormal_alert=controller.create_alert_from_measurement(1,measurement,device,datetime(2026,12,1)) 
+        self.assertIsInstance(abnormal_alert,AbnormalValueAlert)
+        self.assertEqual(abnormal_alert.owner_name,"Ayşe")
+        self.assertEqual(abnormal_alert.measurement_type,"Nabız")
+        self.assertEqual(abnormal_alert.measured_value,185)
+        self.assertEqual(abnormal_alert.priority,"High")
+        self.assertEqual(abnormal_alert.status,"New")
+    # Kaçırılmış hedeften otomatik hedef uyarısı oluşturulmasını test eder.
+    def test_create_alert_from_goal(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        goal=DailyStepGoal("H001","Ecrin",8000,date(2026,12,1),0.65)
+        goal.update_progress(3000)
+        goal.mark_missed(date(2026,12,2))
+        goal_alert=controller.create_alert_from_goal(1,goal,datetime(2026,12,2))
+        self.assertIsInstance(goal_alert,GoalReminderAlert)
+        self.assertEqual(goal_alert.goal_id,"H001")
+        self.assertEqual(goal_alert.owner_name,"Ecrin")
+        self.assertEqual(goal_alert.priority,"Medium")
+        self.assertEqual(goal_alert.status,"New")

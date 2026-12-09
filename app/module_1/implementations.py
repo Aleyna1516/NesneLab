@@ -152,6 +152,10 @@ class DeviceService:
     # Pil seviyesi eşik değerinin altındaki kullanımdaki cihazları döndürür
     def get_low_battery_devices(self, threshold=20):
         low_devices = []
+        if not isinstance(threshold, int) or isinstance(threshold, bool):
+            raise TypeError("Eşik değeri tam sayı olmalı")
+        if not WearableDeviceBase.is_valid_percentage(threshold):
+            raise ValueError("Eşik değeri 0 ile 100 arasında olmalı")
         for device in self.repository.get_all():
             if not device.is_retired() and device.is_low_battery(threshold):
                 low_devices.append(device)

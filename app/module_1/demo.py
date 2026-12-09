@@ -3,7 +3,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 # Üstteki kodlar run tuşuna basıldıktan sonra modülün açılabilmesi için 
 from app.module_1 import WearableDeviceBase, SmartWatch, FitnessBand, SmartRing, DeviceService, DeviceRepository
-# Demoyu çalıştırmak için python -m app.module_1.demo
 # Cihaz modülünün örnek senaryosunu çalıştırır
 def run_demo():
     # Cihaz yönetim modülü demosu
