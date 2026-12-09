@@ -182,8 +182,7 @@ class TestGoalService(unittest.TestCase):
         kayitlar=[
             ("S001", "Gizem", date(2026, 12, 3)),
             ("S002", "Gizem", date(2026, 12, 8)),
-            ("S003", "Aleyna", date(2026, 12, 3)),
-        ]
+            ("S003", "Aleyna", date(2026, 12, 3)),]
         for kimlik, kullanici, tarih in kayitlar:
             servis.create_goal( "step",kimlik,kullanici,8000,tarih,step_length=0.65)
         rapor=servis.weekly_report("Gizem",date(2026,12,1))
@@ -222,8 +221,7 @@ class TestGoalService(unittest.TestCase):
             ("R010",date(2026,11,30)),
             ("R011",date(2026,12,1)),
             ("R012",date(2026,12,7)),
-            ("R013",date(2026,12,8)),
-        ]
+            ("R013",date(2026,12,8)),]
         for goal_id,baslangic in tarihler:
             servis.create_goal("step",goal_id,"Gizem",8000,baslangic,step_length=0.65,)
         rapor=servis.weekly_report("Gizem",date(2026,12,1))
@@ -468,8 +466,7 @@ class TestSleepMeasurementIntegration(unittest.TestCase):
         second=self.make_sleep_measurement("U009",3,"light")
         with self.assertRaises(ValueError):
             self.servis.update_sleep_duration("I002",[first,second],self.device)
-            self.assserteq
-            (self.hedef.current_value,1)
+        self.assertEqual(self.hedef.current_value, 1)
     #Toplam uyku süresi hedefe ulaştığında hedefin tamamlandığını kontrol eder.
     def test_sleep_target_is_achieved(self):
         measurements=[
@@ -507,3 +504,106 @@ class TestSleepMeasurementIntegration(unittest.TestCase):
         self.servis.create_goal("step","I003","Gizem",8000,date(2026,12,7),step_length=0.65)
         with self.assertRaises(TypeError):
             self.servis.update_sleep_duration("I003",[],self.device)
+# Ek hedef servisi metotlarının davranışlarını kontrol eder.
+class TestAdditionalGoalServiceMethods(unittest.TestCase):
+    # Test kullanıcısı için hedef servisini hazırlar.
+    def setUp(self):
+        self.repository = GoalRepository()
+        self.service = GoalService(self.repository)
+        self.goal1 = DailyStepGoal(
+            "G101", "Ali", 10000, date.today(), 0.65)
+        self.goal2 = DailyStepGoal(
+            "G102", "Ali", 5000, date.today(), 0.65)
+        self.goal1.update_progress(9000)
+        self.goal2.update_progress(2000)
+        self.repository.add(self.goal1)
+        self.repository.add(self.goal2)
+    # Tamamlanma yüzdesi sınırının üzerindeki hedefleri listeler.
+    def test_get_goals_above_percentage(self):
+        result = self.service.get_goals_above_percentage("Ali", 80)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].goal_id, "G101")
+    # Geçersiz yüzde değerini reddeder.
+    def test_get_goals_above_percentage_invalid(self):
+        with self.assertRaises(ValueError):
+            self.service.get_goals_above_percentage("Ali", 101)
+    # Hedef listesinden servis oluşturur.
+    def test_from_goals(self):
+        service = GoalService.from_goals([self.goal1, self.goal2])
+        self.assertEqual(len(service._repository.list_all()), 2)
+    # Liste veya tuple dışındaki girdileri reddeder.
+    def test_from_goals_invalid_input(self):
+        with self.assertRaises(TypeError):
+            GoalService.from_goals("invalid")
+# Hedef istatistiklerinin hesaplanmasını kontrol eder.
+class TestGoalStatistics(unittest.TestCase):
+    # İstatistik testleri için hedef servisini hazırlar.
+    def setUp(self):
+        self.repository = GoalRepository()
+        self.service = GoalService(self.repository)
+        self.step_goal = DailyStepGoal(
+            "ST001", "Gizem", 10000, date(2026, 12, 8), 0.65)
+        self.sleep_goal = SleepDurationGoal(
+            "ST002", "Gizem", 8, date(2026, 12, 8), time(23, 30))
+        self.activity_goal = ActiveMinutesGoal(
+            "ST003", "Gizem", 30, date(2026, 12, 8), "yürüyüş")
+        self.other_goal = DailyStepGoal(
+            "ST004", "Aleyna", 8000, date(2026, 12, 8), 0.65)
+        self.step_goal.update_progress(5000)
+        self.sleep_goal.update_progress(8)
+        self.activity_goal.update_progress(15)
+        self.repository.add(self.step_goal)
+        self.repository.add(self.sleep_goal)
+        self.repository.add(self.activity_goal)
+        self.repository.add(self.other_goal)
+    # Kullanıcının toplam hedef sayısını doğru hesaplar.
+    def test_statistics_total_goals(self):
+        result = self.service.get_goal_statistics("Gizem")
+        self.assertEqual(result["total_goals"], 3)
+    # Hedeflerin durum sayılarını doğru hesaplar.
+    def test_statistics_status_counts(self):
+        paused_goal = DailyStepGoal("ST005", "Gizem", 10000, date(2026, 12, 8), 0.65)
+        paused_goal.update_progress(3000)
+        paused_goal.pause()
+        self.repository.add(paused_goal)
+        result = self.service.get_goal_statistics("Gizem")
+        self.assertEqual(result["status_counts"]["active"], 2)
+        self.assertEqual(result["status_counts"]["achieved"], 1)
+        self.assertEqual(result["status_counts"]["paused"], 1)
+        self.assertEqual(result["status_counts"]["missed"], 0)
+    # Ortalama tamamlanma yüzdesini doğru hesaplar.
+    def test_statistics_average_percentage(self):
+        result = self.service.get_goal_statistics("Gizem")
+        expected = (50 + 100 + 50) / 3
+        self.assertEqual(
+            result["average_percentage"],
+            round(expected, 2))
+    # Başka kullanıcıların hedeflerinin hesaba katılmadığını kontrol eder.
+    def test_statistics_excludes_other_users(self):
+        result = self.service.get_goal_statistics("Gizem")
+        self.assertEqual(result["total_goals"], 3)
+        self.assertNotEqual(result["owner_name"], "Aleyna")
+    # Hedefi olmayan kullanıcı için boş istatistik döndürür.
+    def test_statistics_without_goals(self):
+        result = self.service.get_goal_statistics("Mehmet")
+        self.assertEqual(result["total_goals"], 0)
+        self.assertEqual(result["average_percentage"], 0)
+        self.assertEqual(
+            result["status_counts"],
+            {"active": 0,
+            "achieved": 0,
+            "paused": 0,
+            "missed": 0})
+    # Metin olmayan kullanıcı adını reddeder.
+    def test_statistics_rejects_non_string_owner(self):
+        with self.assertRaises(TypeError):
+            self.service.get_goal_statistics(123)
+    # Boş kullanıcı adını reddeder.
+    def test_statistics_rejects_empty_owner(self):
+        with self.assertRaises(ValueError):
+            self.service.get_goal_statistics("   ")
+    # Başındaki ve sonundaki boşlukları temizleyerek arama yapar.
+    def test_statistics_strips_owner_name(self):
+        result = self.service.get_goal_statistics(" Gizem ")
+        self.assertEqual(result["owner_name"], "Gizem")
+        self.assertEqual(result["total_goals"], 3)

@@ -112,8 +112,7 @@ class GoalService:
         classes={
             "step":DailyStepGoal,
             "sleep":SleepDurationGoal,
-            "activity":ActiveMinutesGoal,
-        }
+            "activity":ActiveMinutesGoal,}
         if not isinstance(goal_type,str):
             raise TypeError("Hedef türü metin olmalıdır.")
         goal_type=goal_type.strip().lower()
@@ -163,6 +162,16 @@ class GoalService:
     def get_user_summaries(self,owner_name):
         goals=self.list_user_goals(owner_name)
         return [goal.get_summary() for goal in goals]
+        # Tamamlanma yüzdesi belirli bir değerin üzerinde olan hedefleri listeler.
+    def get_goals_above_percentage(self, owner_name, percentage=80):
+        if isinstance(percentage, bool) or not isinstance(percentage, (int, float)):
+            raise TypeError("Yüzde değeri sayı olmalıdır.")
+        if percentage < 0 or percentage > 100:
+            raise ValueError("Yüzde 0 ile 100 arasında olmalıdır.")
+        goals = self.list_user_goals(owner_name)
+        return [
+            goal for goal in goals
+            if goal.completion_percentage() > percentage]
     # Belirtilen yedi günlük dönmde başlayan hedeflerin mevcut durumlarını raporlar.
     def weekly_report(self,owner_name,week_start):
         if type(week_start) is not date:
@@ -170,14 +179,12 @@ class GoalService:
         week_end=week_start + timedelta(days=6)
         goals=[
             goal for goal in self.list_user_goals(owner_name)
-            if week_start <= goal.start_date <= week_end
-        ]
+            if week_start <= goal.start_date <= week_end]
         counts={
             "active":0,
             "achieved":0,
             "paused":0,
-            "missed":0,
-        }
+            "missed":0,}
         entries=[]
         for goal in goals:
             counts[goal.status] += 1
@@ -185,17 +192,13 @@ class GoalService:
                 "goal_id":goal.goal_id,
                 "summary":goal.get_summary(),
                 "percentage":goal.completion_percentage(),
-                "status":goal.status,
-            })
+                "status":goal.status,})
         return{
                 "week_start":week_start,
                 "week_end":week_end,
                 "total_goals":len(goals),
                 "status_counts":counts,
-                "goals":entries,
-            }
-    
-
+                "goals":entries,}
     # Hedefin türünü ve mevcut bilgilerini taşınabilir bir sözlüğe dönüştürür.
     @staticmethod
     def goal_to_dict(goal):
@@ -220,16 +223,14 @@ class GoalService:
             "start_date":goal.start_date.isoformat(),
             "current_value":goal.current_value,
             "status":goal.status,
-            "details":details,
-        }
+            "details":details,}
     # Sözlükteki bilgileri doğrulayarak bağımsız bir hedef nesnesi oluşturur.
     @staticmethod
     def goal_from_dict(record):
         if not isinstance(record,dict):
             raise TypeError("Hedef kaydı sözlük olmalıdır.")
         required={
-            "goal_type","goal_id","owner_name","target_value","start_date","current_value","status","details",
-        }
+            "goal_type","goal_id","owner_name","target_value","start_date","current_value","status","details",}
         if set(record) != required:
             raise ValueError("Hedef kaydının alanları eksik veya fazla.")
         if not isinstance(record["details"],dict):
@@ -263,8 +264,16 @@ class GoalService:
     def export_records(self):
         return[
             self.goal_to_dict(goal)
-            for goal in self._repository.list_all()
-        ]
+            for goal in self._repository.list_all()]
+        # Var olan hedef nesnelerinden yeni bir hedef servisi oluşturur.
+    @classmethod
+    def from_goals(cls, goals):
+        if not isinstance(goals, (list, tuple)):
+            raise TypeError("Hedefler liste veya tuple olmalıdır.")
+        repository = GoalRepository()
+        for goal in goals:
+            repository.add(goal)
+        return cls(repository)
     # Aktarılan kayıtlardan yeni deposuyla birlikte bir servis oluşturur.
     @classmethod
     def from_records(cls,records):
@@ -274,7 +283,16 @@ class GoalService:
         for record in records:
             repository.add(cls.goal_from_dict(record))
         return cls(repository)
-    # Bir cihazın günlük doğrulamış adım kayıtlarından hedef toplamını hesaplar.
+        # Var olan hedef nesnelerinden yeni bir hedef servisi oluşturur.
+    @classmethod
+    def from_goals(cls, goals):
+        if not isinstance(goals, (list, tuple)):
+            raise TypeError("Hedefler liste veya tuple olmalıdır.")
+        repository = GoalRepository()
+        for goal in goals:
+            repository.add(goal)
+        return cls(repository)
+    # Bir cihazın günlük doğrulanmış adım kayıtlarından hedef toplamını hesaplar.
     def update_daily_steps(self,goal_id,measurements,device):
         if not isinstance(device,WearableDeviceBase):
             raise TypeError("Geçerli bir cihaz nesnesi verilmelidir.")
@@ -312,7 +330,7 @@ class GoalService:
         if goal.status == "achieved" and total == goal.current_value:
             return goal
         return self.update_progress(goal_id,total)
-        # Bir cihazın günlük doğrulanmış uyku kayıtlarından toplam uyku süresini hesaplar.
+    # Bir cihazın günlük doğrulanmış uyku kayıtlarından toplam uyku süresini hesaplar.
     def update_sleep_duration(self, goal_id, measurements, device):
         if not isinstance(device, WearableDeviceBase):
             raise TypeError("Geçerli bir cihaz nesnesi verilmelidir.")
@@ -352,3 +370,42 @@ class GoalService:
         if goal.status == "achieved" and total == goal.current_value:
             return goal
         return self.update_progress(goal_id, total)
+    # Tamamlanma yüzdesi belirli bir değerin üzerinde olan kullanıcı hedeflerini listeler.
+    def get_goals_above_percentage(self, owner_name, percentage=80):
+        if isinstance(percentage, bool) or not isinstance(percentage, (int, float)):
+            raise TypeError("Yüzde değeri sayı olmalıdır.")
+        if percentage < 0 or percentage > 100:
+            raise ValueError("Yüzde 0 ile 100 arasında olmalıdır.")
+        goals = self.list_user_goals(owner_name)
+        return [
+            goal for goal in goals
+            if goal.completion_percentage() > percentage ]
+    # Kullanıcının hedefleri için durum ve tamamlanma istatistiklerini hesaplar.
+    def get_goal_statistics(self, owner_name):
+        if not isinstance(owner_name, str):
+            raise TypeError("Kullanıcı adı metin olmalıdır.")
+        owner_name = owner_name.strip()
+        if not owner_name:
+            raise ValueError("Kullanıcı adı boş bırakılamaz.")
+        goals = self.list_user_goals(owner_name)
+        status_counts = {
+            "active": 0,
+            "achieved": 0,
+            "paused": 0,
+            "missed": 0}
+        total_percentage = 0
+        for goal in goals:
+            if goal.status not in status_counts:
+                raise ValueError("Hedefin durumu geçersiz.")
+            status_counts[goal.status] += 1
+            total_percentage += goal.completion_percentage()
+        total_goals = len(goals)
+        if total_goals == 0:
+            average_percentage = 0
+        else:
+            average_percentage = round(total_percentage / total_goals, 2)
+        return {
+            "owner_name": owner_name,
+            "total_goals": total_goals,
+            "status_counts": status_counts,
+            "average_percentage": average_percentage}
