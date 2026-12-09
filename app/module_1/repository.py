@@ -57,6 +57,8 @@ class DeviceRepository:
     # Belirtilen sınıfa ait cihazları döndürür
     def filter_by_type(self, device_class):
         type_devices = []
+        if not isinstance(device_class, type) or not issubclass(device_class, WearableDeviceBase):
+            raise TypeError("Geçersiz cihaz türü")
         for device in self._devices.values():
             if isinstance(device, device_class):
                 type_devices.append(device)
