@@ -284,14 +284,6 @@ class GoalService:
             repository.add(cls.goal_from_dict(record))
         return cls(repository)
         # Var olan hedef nesnelerinden yeni bir hedef servisi oluşturur.
-    @classmethod
-    def from_goals(cls, goals):
-        if not isinstance(goals, (list, tuple)):
-            raise TypeError("Hedefler liste veya tuple olmalıdır.")
-        repository = GoalRepository()
-        for goal in goals:
-            repository.add(goal)
-        return cls(repository)
     # Bir cihazın günlük doğrulanmış adım kayıtlarından hedef toplamını hesaplar.
     def update_daily_steps(self,goal_id,measurements,device):
         if not isinstance(device,WearableDeviceBase):
@@ -370,16 +362,6 @@ class GoalService:
         if goal.status == "achieved" and total == goal.current_value:
             return goal
         return self.update_progress(goal_id, total)
-    # Tamamlanma yüzdesi belirli bir değerin üzerinde olan kullanıcı hedeflerini listeler.
-    def get_goals_above_percentage(self, owner_name, percentage=80):
-        if isinstance(percentage, bool) or not isinstance(percentage, (int, float)):
-            raise TypeError("Yüzde değeri sayı olmalıdır.")
-        if percentage < 0 or percentage > 100:
-            raise ValueError("Yüzde 0 ile 100 arasında olmalıdır.")
-        goals = self.list_user_goals(owner_name)
-        return [
-            goal for goal in goals
-            if goal.completion_percentage() > percentage ]
     # Kullanıcının hedefleri için durum ve tamamlanma istatistiklerini hesaplar.
     def get_goal_statistics(self, owner_name):
         if not isinstance(owner_name, str):

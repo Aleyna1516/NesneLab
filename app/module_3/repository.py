@@ -36,8 +36,7 @@ class GoalRepository:
         return [
             goal
             for goal in self._goals.values()
-            if goal.owner_name==owner_name
-        ]
+            if goal.owner_name==owner_name]
     # Kayıtlı bütün hedefleri liste olarak döndürür.
     def list_all(self):
         return list(self._goals.values())
@@ -51,6 +50,5 @@ class GoalRepository:
         return[
             goal
             for goal in self._goals.values()
-            if goal.status==status
-        ]
+            if goal.status==status ]
     
