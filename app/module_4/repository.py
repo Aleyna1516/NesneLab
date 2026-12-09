@@ -2,14 +2,18 @@ from app.module_4.implementations import BatteryAlert, GoalReminderAlert, Abnorm
 from app.module_1.base import WearableDeviceBase
 from app.module_2.implementations import HeartRateMeasurement
 from app.module_3.base import GoalBase
+# Uyarıların depolanmasını ve yönetilmesini sağlar.
 class AlertRepository:
+    # Uyarıların saklanacağı boş listeyi oluşturur.
     def __init__(self):
         self.alerts = []
+    # Uyarı kimliğinin benzersizliğini kontrol ederek uyarıyı kaydeder.
     def add_alert(self,alert):
         for i in self.alerts:
             if i.alert_id==alert.alert_id:
                 raise ValueError("Bu ıd ile kayıtlı bir uyarız zaten mevcut")
         self.alerts.append(alert)
+    # Belirtilen kimliğe sahip uyarıyı siler.
     def delete_alert(self,alert_id):
         for alert in self.alerts:
             if alert.alert_id==alert_id:
@@ -17,12 +21,14 @@ class AlertRepository:
                 break
         else:
             raise ValueError("Silinecek veri bulunamadı.")
+    # Kimlik numarasına göre uyarıyı getirir.
     def get_by_id(self,alert_id):
         for alert in self.alerts:
             if alert.alert_id==alert_id:
                 return alert
         else:
             raise ValueError("Id ile eşleşen uyarı bulunmadı.")
+    # Kullanıcı adına göre uyarıları listeler.
     def get_by_user(self,name):
         user_alerts=[]
         for alert in self.alerts:
@@ -31,6 +37,7 @@ class AlertRepository:
         if not user_alerts:
             raise ValueError("Verilen isimle eşleşen uyarı bulunamadı.")
         return user_alerts
+    # Öncelik seviyesine göre uyarıları filtreler.
     def get_by_priority(self,priority):
         priority_alerts=[]
         for alert in self.alerts:
@@ -39,15 +46,19 @@ class AlertRepository:
         if not priority_alerts:
             raise ValueError("Belirli öncelik seviyesine sahip uyarı yok")
         return priority_alerts
+    # Kayıtlı tüm uyarıların liste kopyasını döndürür.
     def get_all_alerts(self):
         if not self.alerts:
             raise ValueError("Sistemde kayıtlı uyarı bulunamadı")
         return self.alerts.copy()
+    # Belirtilen uyarının durumunu günceller.
     def update_status(self,alert_id,new_status):
         alert=self.get_by_id(alert_id)
         alert.status=new_status
-    
+
+# Uyarı yönetimine ilişkin iş kurallarını uygular.   
 class AlertService:
+    # Uyarı deposu ile servis arasındaki bağlantıyı kurar.
     def __init__(self,repository):
         self.repository=repository
     # Uyarı oluşturur ve tekrar eden aktif uyarıları birleştirir.
@@ -72,14 +83,19 @@ class AlertService:
                 return existing_alert
         self.repository.add_alert(alert)
         return alert
+    # Uyarının depodan silinmesini sağlar.
     def delete_alert(self,alert_id):
         self.repository.delete_alert(alert_id)
+    # Belirtilen kimliğe sahip uyarıyı depodan getirir.
     def get_alert(self,alert_id):
         return self.repository.get_by_id(alert_id)
+    # Kullanıcıya ait uyarıları depodan getirir.
     def get_user_alerts(self,name):
         return self.repository.get_by_user(name)
+    # Belirtilen öncelik seviyesindeki uyarıları getirir.
     def get_priority_alerts(self,priority):
         return self.repository.get_by_priority(priority)
+    # Uyarıları en yüksek öncelikten en düşük önceliğe doğru sıralar.
     def get_alerts_sorted_by_priority(self):
         alerts=self.repository.get_all_alerts()
         priority_order={
@@ -89,8 +105,10 @@ class AlertService:
             "Low":1}
         sorted_alerts=sorted(alerts,key=lambda alert: priority_order[alert.priority], reverse=True)
         return sorted_alerts
+    # Depoda kayıtlı tüm uyarıları getirir.
     def get_all_alerts(self):
         return self.repository.get_all_alerts()
+    # İş kurallarına uygun olarak uyarı durumunu günceller.
     def update_status(self,alert_id,new_status):
         alert=self.get_alert(alert_id)
         new_status=alert.is_vaild_status(new_status)
@@ -160,25 +178,53 @@ class AlertService:
         if goal.status!="missed":
             return None
         return self.create_goal_alert(alert_id,goal.owner_name,created_at,goal.goal_id,goal.status)
-        
-        
+    # Farklı uyarı türlerini ortak metot üzerinden sayarak özetler.
+    def get_alert_type_summary(self):
+        alerts=self.get_all_alerts()
+        summary={}
+        for alert in alerts:
+            alert_type=alert.get_alert_type()
+            if alert_type in summary:
+                summary[alert_type]+=1
+            else:
+                summary[alert_type]=1
+        return summary
+    # Farklı uyarı türlerinin kendilerine özgü ayrıntılarını raporlar.
+    def get_alert_details_report(self):
+        alerts=self.get_all_alerts()
+        report=[]
+        for alert in alerts:
+            details=alert.get_alert_details()
+            report.append({"alert_id":alert.alert_id,"owner_name":alert.owner_name,"alert_type":alert.get_alert_type(),"details":details,"priority":alert.priority,"status":alert.status})
+        return report
+
+ # Uyarı yönetimi isteklerini servis katmanına iletir.    
 class AlertController:
+    # Controller ile servis arasındaki bağlantıyı kurar.
     def __init__(self,service):
         self.service=service
+    # Uyarı oluşturma isteğini servise iletir.
     def create_alert(self,alert):
-        return self.service.create_alert(alert)   
+        return self.service.create_alert(alert)  
+    # Uyarı silme isteğini servise iletir. 
     def delete_alert(self,alert_id):
         self.service.delete_alert(alert_id)
+    # Kimliğe göre uyarı getirme isteğini servise iletir.
     def get_alert(self,alert_id):
         return self.service.get_alert(alert_id)
+    # Kullanıcıya ait uyarıları servisten getirir.
     def get_user_alerts(self,name):
         return self.service.get_user_alerts(name)
+    # Öncelik seviyesine göre filtrelenen uyarıları servisten getirir.
     def get_priority_alerts(self,priority):
         return self.service.get_priority_alerts(priority)
+    # Öncelik seviyesine göre sıralanmış uyarıları servisten getirir.
     def get_alerts_sorted_by_priority(self):
         return self.service.get_alerts_sorted_by_priority()
+    # Kayıtlı tüm uyarıları servisten getirir.
     def get_all_alerts(self):
         return self.service.get_all_alerts() 
+    # Uyarı durumunu güncelleme isteğini servise iletir.
     def update_status(self,alert_id,new_status):
         self.service.update_status(alert_id,new_status)
     # Uyarıyı görüldü olarak işaretleme işlemini servise iletir.
@@ -205,3 +251,9 @@ class AlertController:
     # Hedef üzerinden uyarı oluşturma isteğini servise iletir.
     def create_alert_from_goal(self,alert_id,goal,created_at):
         return self.service.create_alert_from_goal(alert_id,goal,created_at)
+    # Uyarı türlerinin sayısal özetini servisten getirir.
+    def get_alert_type_summary(self):
+        return self.service.get_alert_type_summary()
+    # Uyarıların ayrıntılı raporunu servisten getirir.
+    def get_alert_details_report(self):
+        return self.service.get_alert_details_report()

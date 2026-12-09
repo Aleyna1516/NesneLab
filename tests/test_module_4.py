@@ -337,3 +337,82 @@ class TestAlertIntegration(unittest.TestCase):
         self.assertEqual(goal_alert.owner_name,"Ecrin")
         self.assertEqual(goal_alert.priority,"Medium")
         self.assertEqual(goal_alert.status,"New")
+    # Kullanımdan kaldırılmış cihaz için batarya uyarısı oluşturulmadığını test eder.
+    def test_retired_device_alert_not_created(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        device=(SmartWatch("W-002","Ayşe","Galaxy Wach",5,"retired","AMOLED"))
+        battery_alert=controller.create_alert_from_device(1,device,datetime(2026,12,1))
+        self.assertIsNone(battery_alert)
+    # Geçersiz cihaz nesnesinden uyarı oluşturulmasını engellediğini test eder.
+    def test_invaild_device_object(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        with self.assertRaises(ValueError):
+            controller.create_alert_from_device(1,"W-002",datetime(2026,12,1))
+    # Doğrulanmamış ölçümden uyarı oluşturulmadığını test eder.
+    def test_unvalidated_measurement_alert_not_created(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        device=SmartWatch("W-001","Ecrin","Galaxy Watch",15,"paired","AMOLED")
+        measurement=HeartRateMeasurement("M-001","W-001",185,datetime(2026,12,1))
+        measurement_alert=controller.create_alert_from_measurement(1,measurement,device,datetime(2026,12,1))
+        self.assertIsNone(measurement_alert)
+    # Ölçüm ile cihaz kimliği eşleşmediğinde hata oluştuğunu test eder.
+    def test_measurement_device_mismatch(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        device=SmartWatch("W-001","Ecrin","Galaxy Watch",15,"paired","AMOLED")
+        measurement=HeartRateMeasurement("M-001","W-002",185,datetime(2026,12,1)) 
+        with self.assertRaises(ValueError):
+            controller.create_alert_from_measurement(1,measurement,device,datetime(2026,12,1))  
+    # Aktif hedef için otomatik uyarı oluşturulmadığını test eder.
+    def test_active_goal_alert_not_created(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        goal=DailyStepGoal("H001","Ecrin",8000,date(2026,12,1),0.65)
+        goal_alert=controller.create_alert_from_goal(1,goal,datetime(2026,12,1))
+        self.assertIsNone(goal_alert)
+    # Geçersiz hedef nesnesinden uyarı oluşturulmasını engellediğini test eder.
+    def test_invaild_goal_object(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        with self.assertRaises(ValueError):
+            controller.create_alert_from_goal(1,"H001",datetime(2026,12,1))
+    # Farklı uyarı türlerinin doğru sayıldığını test eder.
+    def test_alert_type_summary(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        battery_alert=BatteryAlert(1,"Ecrin","Pil seviyesi düşük.","High",datetime(2026,12,1),"New","101")
+        battery_alert2=BatteryAlert(2,"Ayşe","Pil seviyesi düşük.","Critical",datetime(2026,12,1),"New","102")
+        goal_alert=GoalReminderAlert(3,"Yıldız","Hedef tamamlandı","Low",datetime(2026,12,1),"New","H001")
+        abnormal_alert=AbnormalValueAlert(4,"Ecrin","Olağan dışı ölçüm","Medium",datetime(2026,12,1),"New","Nabız",185)
+        service.create_alert(battery_alert)
+        service.create_alert(battery_alert2)
+        service.create_alert(goal_alert)
+        service.create_alert(abnormal_alert)
+        summary=service.get_alert_type_summary()
+        self.assertEqual(summary["Batarya Uyarısı"],2)
+        self.assertEqual(summary["Hedef Uyarısı"],1)
+        self.assertEqual(summary["Anormal Değerler Uyarısı"],1)
+    # Farklı uyarı türlerinin kendilerine özgü ayrıntılarının doğru raporlandığını test eder.
+    def test_alert_details_report(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        battery_alert=BatteryAlert(1,"Ecrin","Pil seviyesi düşük.","High",datetime(2026,12,1),"New","101")
+        goal_alert=GoalReminderAlert(3,"Yıldız","Hedef tamamlandı","Low",datetime(2026,12,1),"New","H001")
+        abnormal_alert=AbnormalValueAlert(4,"Ecrin","Olağan dışı ölçüm","Medium",datetime(2026,12,1),"New","Nabız",185)
+        service.create_alert(battery_alert)
+        service.create_alert(goal_alert)
+        service.create_alert(abnormal_alert)
+        report=service.get_alert_details_report()
+        self.assertEqual(len(report),3)
+        self.assertEqual(report[0]["details"],battery_alert.get_alert_details())
+        self.assertEqual(report[1]["details"],goal_alert.get_alert_details())
+        self.assertEqual(report[2]["details"],abnormal_alert.get_alert_details())       
