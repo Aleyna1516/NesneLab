@@ -45,6 +45,11 @@ class TestDailyStepGoal(unittest.TestCase):
         with self.assertRaises(ValueError):
             hedef.update_progress(-100)
         self.assertEqual(hedef.current_value,2000)
+    # Başlangıç tarihi olarak datetime nesnesinin kabul edilmediğini kontrol eder.
+    def test_goal_rejects_datetime_start_date(self):
+        # Hatalı tarih türü verildiğinde TypeError beklenir.
+        with self.assertRaises(TypeError):
+            DailyStepGoal("H100","Gizem",8000,datetime(2026, 12, 10, 14, 30),0.65)
     # Duraklatılmış hedefin güncellemmesini reddeder ve ilerlemenin korunduğunu kontrol eder.
     def test_paused_goal_rejects_update(self):
         hedef=DailyStepGoal("H001","Gizem",8000,date(2026,11,28),0.65)
@@ -176,13 +181,18 @@ class TestGoalService(unittest.TestCase):
         self.assertIs(depo.get_by_id("s001"),hedef)
         self.assertIs(sonuc,hedef)
         self.assertEqual(hedef.status,"achieved")
+    # Haftalık rapor oluşturulurken datetime değerinin reddedildiğini kontrol eder.
+    def test_weekly_report_rejects_datetime(self):
+        # Test için boş bir repository ve servis oluşturulur.
+        repository = GoalRepository()
+        service = GoalService(repository)
+        # Haftanın başlangıcı yalnızca date türünde olmalıdır.
+        with self.assertRaises(TypeError):
+            service.weekly_report("Gizem",datetime(2026, 12, 10, 14, 30))
     #Haftalık raporun kullanıcı ve dönemleri dışarıda tuttuğunu kontrol eder.
     def test_weekly_report_filters_goals(self):
         servis=GoalService(GoalRepository())
-        kayitlar=[
-            ("S001", "Gizem", date(2026, 12, 3)),
-            ("S002", "Gizem", date(2026, 12, 8)),
-            ("S003", "Aleyna", date(2026, 12, 3)),]
+        kayitlar=[("S001", "Gizem", date(2026, 12, 3)),("S002", "Gizem", date(2026, 12, 8)),("S003", "Aleyna", date(2026, 12, 3)),]
         for kimlik, kullanici, tarih in kayitlar:
             servis.create_goal( "step",kimlik,kullanici,8000,tarih,step_length=0.65)
         rapor=servis.weekly_report("Gizem",date(2026,12,1))
@@ -217,11 +227,7 @@ class TestGoalService(unittest.TestCase):
     #Hafta sınırlarını dahil edip dönem dışındaki hedefleri dışladığını kontrol eder.
     def test_weekly_report_date_boundaries(self):
         servis=GoalService(GoalRepository())
-        tarihler=[
-            ("R010",date(2026,11,30)),
-            ("R011",date(2026,12,1)),
-            ("R012",date(2026,12,7)),
-            ("R013",date(2026,12,8)),]
+        tarihler=[("R010",date(2026,11,30)),("R011",date(2026,12,1)),("R012",date(2026,12,7)),("R013",date(2026,12,8)),]
         for goal_id,baslangic in tarihler:
             servis.create_goal("step",goal_id,"Gizem",8000,baslangic,step_length=0.65,)
         rapor=servis.weekly_report("Gizem",date(2026,12,1))
@@ -407,6 +413,23 @@ class TestGoalMeasurementIntegration(unittest.TestCase):
         self.servis.update_daily_steps("I001", [measurement], self.device)
         self.assertEqual(self.hedef.current_value, 3000)
         self.assertEqual(self.hedef.status, "active")
+        # Tamamlanmış adım hedefine yeni ölçüm geldiğinde durumun korunmasını kontrol eder.
+    def test_achieved_step_goal_ignores_new_measurements(self):
+        # İlk ölçümle 8000 adımlık hedef tamamlanır.
+        ilk = StepMeasurement("Y020", "D001", 8000,datetime(2026, 12, 7, 12))
+        ilk.mark_validated()
+        self.servis.update_daily_steps("I001", [ilk], self.device)
+        # Hedefin tamamlandığı doğrulanır.
+        self.assertEqual(self.hedef.status, "achieved")
+        self.assertEqual(self.hedef.current_value, 8000)
+        # Hedef tamamlandıktan sonra yeni bir ölçüm gönderilir.
+        yeni = StepMeasurement("Y021", "D001", 1000,datetime(2026, 12, 7, 18))
+        yeni.mark_validated()
+        sonuc = self.servis.update_daily_steps("I001", [ilk, yeni], self.device)
+        # Tamamlanmış hedefin durumu ve ilerlemesi değişmemelidir.
+        self.assertIs(sonuc, self.hedef)
+        self.assertEqual(self.hedef.status, "achieved")
+        self.assertEqual(self.hedef.current_value, 8000)
     # Başka günün ve ham ölçümlerin toplama katılmadığını kontrol eder.
     def test_daily_steps_ignore_other_dates_and_raw_records(self):
         gecerli = self.make_step_measurement(3000)
@@ -452,6 +475,20 @@ class TestSleepMeasurementIntegration(unittest.TestCase):
         measurement=self.make_sleep_measurement("U005",2,"deep")
         self.servis.update_sleep_duration("I002",[measurement,measurement],self.device)
         self.assertEqual(self.hedef.current_value,2)
+        # Tamamlanmış uyku hedefine yeni ölçüm geldiğinde durumun korunmasını kontrol eder.
+    def test_achieved_sleep_goal_ignores_new_measurements(self):
+        # İlk ölçümlerle 8 saatlik uyku hedefi tamamlanır.
+        ilk_olcumler = [self.make_sleep_measurement("U020", 3, "deep"),self.make_sleep_measurement("U021", 3, "light"),self.make_sleep_measurement("U022", 2, "rem")]
+        self.servis.update_sleep_duration("I002", ilk_olcumler, self.device)
+        self.assertEqual(self.hedef.status, "achieved")
+        self.assertEqual(self.hedef.current_value, 8)
+        # Hedef tamamlandıktan sonra yeni bir uyku ölçümü gelir.
+        yeni = self.make_sleep_measurement("U023", 1, "deep" )
+        sonuc = self.servis.update_sleep_duration("I002", ilk_olcumler + [yeni], self.device)
+        # Hedef tamamlanmış olarak kalmalıdır.
+        self.assertIs(sonuc, self.hedef)
+        self.assertEqual(self.hedef.status, "achieved")
+        self.assertEqual(self.hedef.current_value, 8)
     #Başka tarihteki ve doğrulanmamış kayıtların hesaba katılmadığını kontrol eder.
     def test_sleep_ignores_other_dates_and_raw_records(self):
         valid=self.make_sleep_measurement("U006",2,"deep")
@@ -510,10 +547,8 @@ class TestAdditionalGoalServiceMethods(unittest.TestCase):
     def setUp(self):
         self.repository = GoalRepository()
         self.service = GoalService(self.repository)
-        self.goal1 = DailyStepGoal(
-            "G101", "Ali", 10000, date.today(), 0.65)
-        self.goal2 = DailyStepGoal(
-            "G102", "Ali", 5000, date.today(), 0.65)
+        self.goal1 = DailyStepGoal("G101", "Ali", 10000, date.today(), 0.65)
+        self.goal2 = DailyStepGoal("G102", "Ali", 5000, date.today(), 0.65)
         self.goal1.update_progress(9000)
         self.goal2.update_progress(2000)
         self.repository.add(self.goal1)
@@ -590,10 +625,7 @@ class TestGoalStatistics(unittest.TestCase):
         self.assertEqual(result["average_percentage"], 0)
         self.assertEqual(
             result["status_counts"],
-            {"active": 0,
-            "achieved": 0,
-            "paused": 0,
-            "missed": 0})
+            {"active": 0,"achieved": 0,"paused": 0,"missed": 0})
     # Metin olmayan kullanıcı adını reddeder.
     def test_statistics_rejects_non_string_owner(self):
         with self.assertRaises(TypeError):
@@ -607,3 +639,4 @@ class TestGoalStatistics(unittest.TestCase):
         result = self.service.get_goal_statistics(" Gizem ")
         self.assertEqual(result["owner_name"], "Gizem")
         self.assertEqual(result["total_goals"], 3)
+    

@@ -13,7 +13,9 @@ class GoalBase(ABC):
         self._goal_id=goal_id
         self.owner_name=owner_name
         self.target_value=target_value
-        if not isinstance(start_date,date):
+        # Başlangıç tarihinin yalnızca date türünde olmasını sağlar.
+        # datetime, date sınıfından türediği için özellikle dışarıda bırakılır.
+        if type(start_date) is not date:
             raise TypeError("Başlangıç tarihi date türünde olmalıdır.")
         self._start_date=start_date
         self._current_value=0

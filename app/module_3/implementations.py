@@ -109,10 +109,7 @@ class GoalService:
         self._repository=repository
     # Belirtilen türde hedef oluşturur ve depoya ekler.
     def create_goal(self,goal_type,goal_id,owner_name,target_value,start_date,**details):
-        classes={
-            "step":DailyStepGoal,
-            "sleep":SleepDurationGoal,
-            "activity":ActiveMinutesGoal,}
+        classes={"step":DailyStepGoal,"sleep":SleepDurationGoal,"activity":ActiveMinutesGoal,}
         if not isinstance(goal_type,str):
             raise TypeError("Hedef türü metin olmalıdır.")
         goal_type=goal_type.strip().lower()
@@ -177,28 +174,13 @@ class GoalService:
         if type(week_start) is not date:
             raise TypeError("Hafta başlangıcı date türünde olmalıdır.")
         week_end=week_start + timedelta(days=6)
-        goals=[
-            goal for goal in self.list_user_goals(owner_name)
-            if week_start <= goal.start_date <= week_end]
-        counts={
-            "active":0,
-            "achieved":0,
-            "paused":0,
-            "missed":0,}
+        goals=[goal for goal in self.list_user_goals(owner_name)if week_start <= goal.start_date <= week_end]
+        counts={"active":0,"achieved":0,"paused":0,"missed":0,}
         entries=[]
         for goal in goals:
             counts[goal.status] += 1
-            entries.append({
-                "goal_id":goal.goal_id,
-                "summary":goal.get_summary(),
-                "percentage":goal.completion_percentage(),
-                "status":goal.status,})
-        return{
-                "week_start":week_start,
-                "week_end":week_end,
-                "total_goals":len(goals),
-                "status_counts":counts,
-                "goals":entries,}
+            entries.append({"goal_id":goal.goal_id,"summary":goal.get_summary(),"percentage":goal.completion_percentage(),"status":goal.status,})
+        return{"week_start":week_start,"week_end":week_end,"total_goals":len(goals),"status_counts":counts,"goals":entries,}
     # Hedefin türünü ve mevcut bilgilerini taşınabilir bir sözlüğe dönüştürür.
     @staticmethod
     def goal_to_dict(goal):
@@ -215,15 +197,7 @@ class GoalService:
             details={"activity_type": goal.activity_type}
         else:
             raise TypeError("Desteklenmeyen hedef sınıfı.")
-        return{
-            "goal_type":goal_type,
-            "goal_id":goal.goal_id,
-            "owner_name":goal.owner_name,
-            "target_value":goal.target_value,
-            "start_date":goal.start_date.isoformat(),
-            "current_value":goal.current_value,
-            "status":goal.status,
-            "details":details,}
+        return{"goal_type":goal_type,"goal_id":goal.goal_id,"owner_name":goal.owner_name,"target_value":goal.target_value,"start_date":goal.start_date.isoformat(),"current_value":goal.current_value,"status":goal.status,"details":details,}
     # Sözlükteki bilgileri doğrulayarak bağımsız bir hedef nesnesi oluşturur.
     @staticmethod
     def goal_from_dict(record):
@@ -318,10 +292,10 @@ class GoalService:
             if previous is not None and previous != signature:
                 raise ValueError("Aynı ölçüm kimliğiyle farklı kayıtlar gönderildi.")
             records[measurement.measurement_id]=signature
-        total=sum(int(record[1]) for record in records.values())
-        if goal.status == "achieved" and total == goal.current_value:
+        total = sum(int(record[1]) for record in records.values())
+        if goal.status == "achieved":
             return goal
-        return self.update_progress(goal_id,total)
+        return self.update_progress(goal_id, total)
     # Bir cihazın günlük doğrulanmış uyku kayıtlarından toplam uyku süresini hesaplar.
     def update_sleep_duration(self, goal_id, measurements, device):
         if not isinstance(device, WearableDeviceBase):
@@ -359,7 +333,7 @@ class GoalService:
             if record[2] != "awake")
         if total > 24:
             raise ValueError("Toplam uyku süresi 24 saati aşamaz.")
-        if goal.status == "achieved" and total == goal.current_value:
+        if goal.status == "achieved":
             return goal
         return self.update_progress(goal_id, total)
     # Kullanıcının hedefleri için durum ve tamamlanma istatistiklerini hesaplar.
@@ -370,11 +344,7 @@ class GoalService:
         if not owner_name:
             raise ValueError("Kullanıcı adı boş bırakılamaz.")
         goals = self.list_user_goals(owner_name)
-        status_counts = {
-            "active": 0,
-            "achieved": 0,
-            "paused": 0,
-            "missed": 0}
+        status_counts = {"active": 0,"achieved": 0, "paused": 0,"missed": 0}
         total_percentage = 0
         for goal in goals:
             if goal.status not in status_counts:
@@ -386,8 +356,4 @@ class GoalService:
             average_percentage = 0
         else:
             average_percentage = round(total_percentage / total_goals, 2)
-        return {
-            "owner_name": owner_name,
-            "total_goals": total_goals,
-            "status_counts": status_counts,
-            "average_percentage": average_percentage}
+        return {"owner_name": owner_name,"total_goals": total_goals,"status_counts": status_counts,"average_percentage": average_percentage}
