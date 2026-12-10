@@ -594,3 +594,104 @@ class MeasurementService:
                 "summary": measurement.calculate_summary_metric(),
             })
         return summaries
+
+    # Belirli bir gun ve olcum turune ait dogrulanmis degerleri listeler.
+    def _get_daily_validated_values(self, target_date, measurement_cls: Type[MeasurementBase], device_id: Optional[str] = None) -> List[float]:
+        if not isinstance(measurement_cls, type) or not issubclass(measurement_cls, MeasurementBase):
+            raise InvalidMeasurementValueError("Gecerli bir MeasurementBase alt sinifi verilmelidir.")
+        day_dt = MeasurementBase.parse_timestamp(target_date)
+        start_of_day = day_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = day_dt.replace(hour=23, minute=59, second=59, microsecond=999999)
+        records = self.list_by_date_range(start_of_day, end_of_day, device_id=device_id)
+        return [m.value for m in records if isinstance(m, measurement_cls) and m.status == "validated"]
+
+    # Dogrulanmis olcumleri istege bagli cihaz filtresiyle listeler.
+    def get_validated_measurements(self, device_id: Optional[str] = None) -> List[MeasurementBase]:
+        if device_id is not None:
+            return self._repository.filter_by_device_and_status(device_id, "validated")
+        return self._repository.filter_by_status("validated")
+
+    # Reddedilmis olcumleri istege bagli cihaz filtresiyle listeler.
+    def get_rejected_measurements(self, device_id: Optional[str] = None) -> List[MeasurementBase]:
+        if device_id is not None:
+            return self._repository.filter_by_device_and_status(device_id, "rejected")
+        return self._repository.filter_by_status("rejected")
+
+    # Uyari modulu icin olagan disi dogrulanmis nabiz olcumlerini listeler.
+    def get_abnormal_heart_rates(self, device_id: Optional[str] = None) -> List[HeartRateMeasurement]:
+        records = self.get_validated_measurements(device_id=device_id)
+        return [m for m in records if isinstance(m, HeartRateMeasurement) and m.is_abnormal()]
+
+    # Hedef ve uyari modulleri icin yetersiz uyku kayitlarini listeler.
+    def get_low_sleep_records(self, device_id: Optional[str] = None) -> List[SleepMeasurement]:
+        records = self.get_validated_measurements(device_id=device_id)
+        return [m for m in records if isinstance(m, SleepMeasurement) and not m.is_sufficient_sleep()]
+
+    # Belirli bir olcum turu icin adet, min, max, ortalama ve medyan hesaplar.
+    def calculate_type_statistics(self, measurement_cls: Type[MeasurementBase], device_id: Optional[str] = None) -> dict:
+        if not isinstance(measurement_cls, type) or not issubclass(measurement_cls, MeasurementBase):
+            raise InvalidMeasurementValueError("Gecerli bir MeasurementBase alt sinifi verilmelidir.")
+        records = self.get_validated_measurements(device_id=device_id)
+        values = sorted(m.value for m in records if isinstance(m, measurement_cls))
+        if not values:
+            return {"count": 0, "min": None, "max": None, "average": None, "median": None}
+        mid = len(values) // 2
+        if len(values) % 2 == 1:
+            median = values[mid]
+        else:
+            median = (values[mid - 1] + values[mid]) / 2
+        average = round(sum(values) / len(values), 2)
+        return {"count": len(values), "min": values[0], "max": values[-1], "average": average, "median": round(median, 2)}
+
+    # Iki farkli gunun ayni turdeki dogrulanmis ortalamalarini karsilastirir.
+    def compare_daily_averages(self, first_date, second_date, measurement_cls: Type[MeasurementBase], device_id: Optional[str] = None) -> dict:
+        first_values = self._get_daily_validated_values(first_date, measurement_cls, device_id=device_id)
+        second_values = self._get_daily_validated_values(second_date, measurement_cls, device_id=device_id)
+        first_avg = round(sum(first_values) / len(first_values), 2) if first_values else None
+        second_avg = round(sum(second_values) / len(second_values), 2) if second_values else None
+        if first_avg is None or second_avg is None:
+            return {"first_avg": first_avg, "second_avg": second_avg, "delta": None, "change_pct": None, "trend": "yetersiz_veri"}
+        delta = round(second_avg - first_avg, 2)
+        change_pct = round((delta / first_avg) * 100, 2) if first_avg != 0 else None
+        trend = "artis" if delta > 0 else ("azalis" if delta < 0 else "sabit")
+        return {"first_avg": first_avg, "second_avg": second_avg, "delta": delta, "change_pct": change_pct, "trend": trend}
+
+    # Bir cihazin guncel olcum durumunu tek bir ozet sozlukte toplar.
+    def get_device_health_overview(self, device_id: str) -> dict:
+        records = self.list_by_device(device_id)
+        steps = [m for m in records if isinstance(m, StepMeasurement) and m.status == "validated"]
+        heart_rates = [m for m in records if isinstance(m, HeartRateMeasurement) and m.status == "validated"]
+        sleeps = [m for m in records if isinstance(m, SleepMeasurement) and m.status == "validated"]
+        validated_count = sum(1 for m in records if m.status == "validated")
+        rejected_count = sum(1 for m in records if m.status == "rejected")
+        latest_step = steps[-1].value if steps else None
+        latest_hr = heart_rates[-1].value if heart_rates else None
+        latest_sleep = sleeps[-1].value if sleeps else None
+        return {"device_id": device_id, "total_records": len(records), "validated_count": validated_count, "rejected_count": rejected_count, "latest_step": latest_step, "latest_heart_rate": latest_hr, "latest_sleep": latest_sleep}
+
+    # Tum olcum kayitlarini JSON dosyasina aktarir.
+    def export_to_json(self, file_path: str) -> str:
+        return self._repository.save_to_json(file_path)
+
+    # JSON dosyasindaki olcum kayitlarini servise yukler.
+    def import_from_json(self, file_path: str) -> int:
+        return self._repository.load_from_json(file_path, self.deserialize_measurement)
+
+    # Sozluk verisini type alanina gore uygun olcum alt sinifina donusturur.
+    @staticmethod
+    def deserialize_measurement(data: dict) -> MeasurementBase:
+        if not isinstance(data, dict) or "type" not in data:
+            raise InvalidMeasurementValueError("Sozlukte gecerli bir 'type' alani bulunmalidir.")
+        type_map = {"StepMeasurement": StepMeasurement, "HeartRateMeasurement": HeartRateMeasurement, "SleepMeasurement": SleepMeasurement}
+        target_cls = type_map.get(data["type"])
+        if target_cls is None:
+            raise InvalidMeasurementValueError(f"Desteklenmeyen olcum turu: {data['type']}")
+        try:
+            return target_cls.from_dict(data)
+        except KeyError as exc:
+            raise InvalidMeasurementValueError(f"Eksik olcum alani: {exc}") from exc
+
+    # Servisin destekledigi tum olcum alt siniflarini dondurur.
+    @classmethod
+    def get_supported_measurement_types(cls) -> tuple:
+        return (StepMeasurement, HeartRateMeasurement, SleepMeasurement)

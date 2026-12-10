@@ -1,3 +1,6 @@
+import tempfile
+from pathlib import Path
+
 import unittest
 from datetime import datetime, timedelta
 
@@ -485,5 +488,188 @@ class TestMeasurementService(unittest.TestCase):
             self.service.validate_batch(["gecersiz"])
         with self.assertRaises(InvalidMeasurementValueError):
             self.service.build_polymorphic_summaries(["gecersiz"])
+
+# MeasurementRepository sinifinin gelismis filtre ve JSON islemlerini test eder.
+class TestRepositoryAdvancedAndJson(unittest.TestCase):
+    # Her testten once ornek kayitlarla dolu repository hazirlar.
+    def setUp(self) -> None:
+        self.repo = MeasurementRepository()
+        self.now = datetime(2026, 12, 9, 15, 0, 0)
+        self.m1 = StepMeasurement("A-1", "DEV-1", 6000, self.now - timedelta(hours=3))
+        self.m2 = HeartRateMeasurement("A-2", "DEV-1", 75, self.now)
+        self.m3 = SleepMeasurement("A-3", "DEV-2", 7.0, self.now + timedelta(hours=1))
+        self.m1.mark_validated()
+        self.repo.add(self.m1)
+        self.repo.add(self.m2)
+        self.repo.add(self.m3)
+
+    # Cihaz-durum, deger araligi, en eski kayit ve sayim metotlarini test eder.
+    def test_advanced_filters_and_counts(self) -> None:
+        dev1_valid = self.repo.filter_by_device_and_status("DEV-1", "validated")
+        self.assertEqual(len(dev1_valid), 1)
+        self.assertEqual(dev1_valid[0].measurement_id, "A-1")
+
+        in_range = self.repo.filter_by_value_range(50, 100)
+        self.assertEqual([m.measurement_id for m in in_range], ["A-2"])
+
+        self.assertEqual(self.repo.get_oldest_by_device("DEV-1").measurement_id, "A-1")
+        self.assertIsNone(self.repo.get_oldest_by_device("DEV-YOK"))
+        self.assertEqual(self.repo.count_by_status(), {"validated": 1, "raw": 2})
+        self.assertEqual(self.repo.count_by_device(), {"DEV-1": 2, "DEV-2": 1})
+        self.assertEqual(self.repo.get_device_ids(), ["DEV-1", "DEV-2"])
+
+        removed = self.repo.delete_by_device("DEV-1")
+        self.assertEqual(removed, 2)
+        self.assertEqual(self.repo.count(), 1)
+
+    # Gelismis filtrelerde gecersiz girislerin hata firlattigini test eder.
+    def test_advanced_filter_invalid_inputs(self) -> None:
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_device_and_status("DEV-1", "hatali")
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_value_range(100, 50)
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_value_range(True, 100)
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.repo.filter_by_value_range("a", 100)
+
+    # JSON dosyasina yazma, geri okuma ve bozuk dosya hatalarini test eder.
+    def test_json_save_load_and_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_path = str(Path(tmp_dir) / "measurements.json")
+            saved_path = self.repo.save_to_json(file_path)
+            self.assertTrue(Path(saved_path).exists())
+
+            new_repo = MeasurementRepository()
+            loaded = new_repo.load_from_json(file_path, MeasurementService.deserialize_measurement)
+            self.assertEqual(loaded, 3)
+            self.assertEqual(new_repo.get_by_id("A-1").status, "validated")
+            self.assertIsInstance(new_repo.get_by_id("A-2"), HeartRateMeasurement)
+            self.assertIsInstance(new_repo.get_by_id("A-3"), SleepMeasurement)
+
+            bad_json_path = Path(tmp_dir) / "bad.json"
+            bad_json_path.write_text("{bozuk json", encoding="utf-8")
+            with self.assertRaises(InvalidMeasurementValueError):
+                new_repo.load_from_json(str(bad_json_path), MeasurementService.deserialize_measurement)
+
+            not_list_path = Path(tmp_dir) / "obj.json"
+            not_list_path.write_text('{"tek": 1}', encoding="utf-8")
+            with self.assertRaises(InvalidMeasurementValueError):
+                new_repo.load_from_json(str(not_list_path), MeasurementService.deserialize_measurement)
+
+            with self.assertRaises(MeasurementNotFoundError):
+                new_repo.load_from_json(str(Path(tmp_dir) / "yok.json"), MeasurementService.deserialize_measurement)
+            with self.assertRaises(InvalidMeasurementValueError):
+                self.repo.save_to_json("")
+
+
+# MeasurementService sinifinin istatistik, karsilastirma ve entegrasyon yardimcilarini test eder.
+class TestServiceAnalyticsAndIntegration(unittest.TestCase):
+    # Her testten once servis ve ortak tarih bilgilerini hazirlar.
+    def setUp(self) -> None:
+        self.repo = MeasurementRepository()
+        self.service = MeasurementService(repository=self.repo)
+        self.today = datetime(2026, 12, 9, 16, 0, 0)
+        self.yesterday = self.today - timedelta(days=1)
+
+    # Dogrulanmis, reddedilmis, anormal nabiz ve yetersiz uyku sorgularini test eder.
+    def test_status_and_alert_helper_queries(self) -> None:
+        self.service.create_heart_rate_measurement("H-OK", "DEV-1", 72, self.today)
+        self.service.create_heart_rate_measurement("H-HIGH", "DEV-1", 190, self.today)
+        self.service.create_heart_rate_measurement("H-LOW", "DEV-1", 45, self.today)
+        self.service.create_heart_rate_measurement("H-REJ", "DEV-1", 260, self.today)
+        self.service.create_sleep_measurement("SL-LOW", "DEV-1", 5.5, self.today, target_hours=8.0)
+        self.service.create_sleep_measurement("SL-OK", "DEV-1", 8.5, self.today, target_hours=8.0)
+
+        for mid in ("H-OK", "H-HIGH", "H-LOW", "H-REJ", "SL-LOW", "SL-OK"):
+            self.service.validate_measurement(mid)
+
+        self.assertEqual(len(self.service.get_validated_measurements("DEV-1")), 5)
+        self.assertEqual(len(self.service.get_rejected_measurements("DEV-1")), 1)
+        self.assertEqual(len(self.service.get_validated_measurements()), 5)
+        self.assertEqual(len(self.service.get_rejected_measurements()), 1)
+
+        abnormals = self.service.get_abnormal_heart_rates("DEV-1")
+        self.assertEqual({m.measurement_id for m in abnormals}, {"H-HIGH", "H-LOW"})
+
+        low_sleeps = self.service.get_low_sleep_records("DEV-1")
+        self.assertEqual([m.measurement_id for m in low_sleeps], ["SL-LOW"])
+
+    # Tur bazli istatistik (min, max, ortalama, tek/cift medyan) hesabini test eder.
+    def test_calculate_type_statistics(self) -> None:
+        empty_stats = self.service.calculate_type_statistics(StepMeasurement, device_id="DEV-1")
+        self.assertEqual(empty_stats["count"], 0)
+        self.assertIsNone(empty_stats["median"])
+
+        self.service.create_step_measurement("S-1", "DEV-1", 6000, self.yesterday)
+        self.service.create_step_measurement("S-2", "DEV-1", 8000, self.today - timedelta(hours=2))
+        self.service.create_step_measurement("S-3", "DEV-1", 10000, self.today)
+        for mid in ("S-1", "S-2", "S-3"):
+            self.service.validate_measurement(mid)
+
+        odd_stats = self.service.calculate_type_statistics(StepMeasurement, device_id="DEV-1")
+        self.assertEqual(odd_stats, {"count": 3, "min": 6000.0, "max": 10000.0, "average": 8000.0, "median": 8000.0})
+
+        self.service.create_step_measurement("S-4", "DEV-1", 12000, self.today + timedelta(hours=1))
+        self.service.validate_measurement("S-4")
+        even_stats = self.service.calculate_type_statistics(StepMeasurement, device_id="DEV-1")
+        self.assertEqual(even_stats["median"], 9000.0)
+        self.assertEqual(even_stats["average"], 9000.0)
+
+        with self.assertRaises(InvalidMeasurementValueError):
+            self.service.calculate_type_statistics(int)
+
+    # Iki gunun ortalama karsilastirmasi ve trend analizini test eder.
+    def test_compare_daily_averages_and_overview(self) -> None:
+        no_data = self.service.compare_daily_averages(self.yesterday, self.today, StepMeasurement, device_id="DEV-1")
+        self.assertEqual(no_data["trend"], "yetersiz_veri")
+
+        self.service.create_step_measurement("D1-S", "DEV-1", 8000, self.yesterday)
+        self.service.create_step_measurement("D2-S", "DEV-1", 10000, self.today)
+        self.service.create_heart_rate_measurement("D2-H", "DEV-1", 74, self.today)
+        self.service.create_sleep_measurement("D2-SL", "DEV-1", 7.5, self.today)
+        for mid in ("D1-S", "D2-S", "D2-H", "D2-SL"):
+            self.service.validate_measurement(mid)
+
+        comp_up = self.service.compare_daily_averages(self.yesterday, self.today, StepMeasurement, device_id="DEV-1")
+        self.assertEqual(comp_up["delta"], 2000.0)
+        self.assertEqual(comp_up["change_pct"], 25.0)
+        self.assertEqual(comp_up["trend"], "artis")
+
+        comp_down = self.service.compare_daily_averages(self.today, self.yesterday, StepMeasurement, device_id="DEV-1")
+        self.assertEqual(comp_down["trend"], "azalis")
+
+        comp_flat = self.service.compare_daily_averages(self.today, self.today, StepMeasurement, device_id="DEV-1")
+        self.assertEqual(comp_flat["trend"], "sabit")
+
+        overview = self.service.get_device_health_overview("DEV-1")
+        self.assertEqual(overview["validated_count"], 4)
+        self.assertEqual(overview["latest_step"], 10000.0)
+        self.assertEqual(overview["latest_heart_rate"], 74.0)
+        self.assertEqual(overview["latest_sleep"], 7.5)
+
+    # Servis JSON disa/ice aktarma ve deserialize_measurement hata kontrollerini test eder.
+    def test_service_json_and_deserialize_methods(self) -> None:
+        supported = MeasurementService.get_supported_measurement_types()
+        self.assertEqual(supported, (StepMeasurement, HeartRateMeasurement, SleepMeasurement))
+
+        self.service.create_step_measurement("J-1", "DEV-1", 7500, self.today)
+        self.service.validate_measurement("J-1")
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            json_path = str(Path(tmp_dir) / "service_export.json")
+            self.service.export_to_json(json_path)
+
+            fresh_service = MeasurementService(repository=MeasurementRepository())
+            count = fresh_service.import_from_json(json_path)
+            self.assertEqual(count, 1)
+            self.assertEqual(fresh_service.get_measurement("J-1").value, 7500.0)
+
+        with self.assertRaises(InvalidMeasurementValueError):
+            MeasurementService.deserialize_measurement({"value": 100})
+        with self.assertRaises(InvalidMeasurementValueError):
+            MeasurementService.deserialize_measurement({"type": "UnknownType"})
+        with self.assertRaises(InvalidMeasurementValueError):
+            MeasurementService.deserialize_measurement({"type": "StepMeasurement", "measurement_id": "X"})
 if __name__ == "__main__":
     unittest.main()
