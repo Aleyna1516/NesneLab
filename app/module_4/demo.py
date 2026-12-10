@@ -206,3 +206,21 @@ print("="*60)
 # Tüm uyarıları öncelik seviyelerine göre sıralar.
 for alert in controller.get_alerts_sorted_by_priority():
     print(f"Uyarının ıd'si:{alert.alert_id} | Uyarının önceliği: {alert.priority} | Kullanıcı adı:{alert.owner_name}")
+
+print("\n" + "="*60)
+print("11. ÇOK BİÇİMLİLİK - UYARI TÜRÜ ÖZETİ".center(60))
+print("="*60)
+
+# Uyarı türlerine göre toplam kayıt sayılarını gösterir.
+summary=controller.get_alert_type_summary()
+for alert,count in summary.items():
+    print(f"{alert}:{count}")
+
+print("\n" + "="*60)
+print("12. ÇOK BİÇİMLİLİK - UYARI AYRINTILARI".center(60))
+print("="*60)
+
+# Farklı uyarı türlerinin kendilerine özgü ayrıntılarını gösterir.
+report=controller.get_alert_details_report()
+for alert in report:
+    print(f"{alert["alert_id"]} | {alert["alert_type"]} | {alert["details"]}")
