@@ -396,6 +396,19 @@ class TestDeviceBase(unittest.TestCase):
         with self.assertRaises(ValueError) as context:
             WearableDeviceBase.validate_keys({"a": 1}, ("a", "b"))
         self.assertEqual(str(context.exception), "Eksik giriş yaptınız")
+    # Cihaz ID'sinin salt okunur olduğunu, retired korumalarını ve __str__ çıktısını kontrol eder
+    def test_read_only_id_retired_guards_and_str(self):
+        watch = SmartWatch("W-337", "Aleyna", "Galaxy Watch", 80, "paired", "AMOLED")
+        self.assertEqual(str(watch), watch.get_info())
+        with self.assertRaises(AttributeError):
+            watch.device_id = "W-999"
+        watch.status = "retired"
+        with self.assertRaises(RetiredDeviceError):
+            watch.update_battery(50)
+        with self.assertRaises(RetiredDeviceError):
+            watch.owner_name = "Mehmet"
+        self.assertEqual(watch.device_id, "W-337")
+        self.assertEqual(watch.battery_level, 80)
 # DeviceRepository sınıfını test eder
 class TestDeviceRepository(unittest.TestCase):
     # Her testten önce boş bir repo hazırlar
@@ -498,6 +511,14 @@ class TestDeviceRepository(unittest.TestCase):
             with self.subTest(invalid_type=invalid_type):
                 with self.assertRaises(TypeError):
                     self._repository.filter_by_type(invalid_type)
+    # Depodaki sahip listesini ve temizleme işlemini test eder
+    def test_owner_names_and_clear(self):
+        self._repository.add(SmartWatch("W-109", "Zeynep", "Watch", 70, "paired", "LCD"))
+        self._repository.add(FitnessBand("B-206", "Aleyna", "Band", 60, "paired", True))
+        self._repository.add(SmartRing("R-304", "Aleyna", "Ring", 50, "offline", 8))
+        self.assertEqual(self._repository.get_owner_names(), ["Aleyna", "Zeynep"])
+        self._repository.clear()
+        self.assertEqual(self._repository.count(), 0)
 # DeviceService sınıfını test eder
 class TestDeviceService(unittest.TestCase):
     # Her testten önce boş bir depo ve servis hazırlar
@@ -577,6 +598,53 @@ class TestDeviceService(unittest.TestCase):
         self.assertEqual(len(low_custom), 2)
         with self.assertRaises(ValueError): 
             self._service.get_low_battery_devices(-5)
+    # Servis üzerinden cihaz silme ve aktif/paired durum kontrolünü test eder
+    def test_remove_and_status_checks(self):
+        watch = SmartWatch("W-234", "Aleyna", "Watch", 80, "offline", "AMOLED")
+        self._service.pair_device(watch)
+        self.assertTrue(self._service.is_device_paired("W-234"))
+        self.assertTrue(self._service.is_device_active("W-234"))
+        self._service.update_status("W-234", "syncing")
+        self.assertFalse(self._service.is_device_paired("W-234"))
+        self.assertTrue(self._service.is_device_active("W-234"))
+        self.assertFalse(self._service.is_device_active("YOK"))
+        removed = self._service.remove_device("W-234")
+        self.assertIs(removed, watch)
+        self.assertFalse(self._repository.exists("W-234"))
+        with self.assertRaises(DeviceNotFoundError):
+            self._service.remove_device("W-234")
+        # Cihaz devretme, kullanımdan kaldırma ve hata durumlarını test eder
+    def test_transfer_and_retire_device(self):
+        watch = SmartWatch("W-232", "Aleyna", "Watch", 70, "offline", "LCD")
+        self._service.pair_device(watch)
+        with self.assertRaises(DuplicateDeviceError):
+            self._service.pair_device(SmartWatch("W-232", "Can", "Watch", 50, "offline", "LCD"))
+        self._service.transfer_device("W-232", "Mehmet")
+        self.assertEqual(watch.owner_name, "Mehmet")
+        self._service.retire_device("W-232")
+        self.assertTrue(watch.is_retired())
+        with self.assertRaises(RetiredDeviceError):
+            self._service.transfer_device("W-232", "Ayşe")
+        with self.assertRaises(RetiredDeviceError):
+            self._service.retire_device("W-232")
+    # Servis istatistik, pil kategorisi, kritik pil ve özet rapor metotlarını test eder
+    def test_service_reports_and_summaries(self):
+        watch = SmartWatch("W-233", "Aleyna", "Galaxy Watch", 80, "offline", "AMOLED")
+        band = FitnessBand("B-233", "Aleyna", "Mi Band", 8, "offline", True)
+        ring = SmartRing("R-233", "Deniz", "Oura Ring", 4, "retired", 8)
+        self._service.pair_device(watch)
+        self._service.pair_device(band)
+        self._repository.add(ring)
+        self.assertEqual(self._service.get_device_count_by_owner("Aleyna"), 2)
+        self.assertEqual(self._service.get_average_battery("Aleyna"), 44.0)
+        self.assertEqual(self._service.get_total_usage_hours("Aleyna"), 48.0)
+        self.assertEqual(self._service.get_owner_report("Aleyna"), [watch.get_info(), band.get_info()])
+        self.assertEqual(self._service.get_status_summary(), {"paired": 2, "syncing": 0, "offline": 0, "retired": 1})
+        self.assertEqual(self._service.get_devices_by_type(SmartWatch), [watch])
+        self.assertEqual(self._service.get_critical_battery_devices(), [band])
+        self.assertEqual(self._service.get_battery_categories(), {"W-233": "full", "B-233": "critical", "R-233": "critical"})
+        with self.assertRaises(DeviceNotFoundError):
+            self._service.get_average_battery("Yok")
 # Özel cihaz hata sınıflarını ve kalıtımlarını test eder
 class TestDeviceErrors(unittest.TestCase):
     # DeviceError sınıfının varsayılan ve özel mesajlarını kontrol eder

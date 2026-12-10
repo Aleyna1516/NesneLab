@@ -220,3 +220,18 @@ class DeviceService:
         for device in self.repository.filter_by_owner(owner_name):
             report.append(device.get_info())
         return report
+    # ID'si verilen cihazı depodan siler ve silinen cihazı döndürür
+    def remove_device(self, device_id):
+        device = self.repository.get_by_id(device_id)
+        self.repository.remove(device_id)
+        return device
+    # Cihazın depoda kayıtlı ve aktif (paired veya syncing) olup olmadığını döndürür
+    def is_device_active(self, device_id):
+        if not self.repository.exists(device_id):
+            return False
+        return self.repository.get_by_id(device_id).is_active()
+    # Cihazın depoda kayıtlı ve eşleşmiş (paired) durumda olup olmadığını döndürür
+    def is_device_paired(self, device_id):
+        if not self.repository.exists(device_id):
+            return False
+        return self.repository.get_by_id(device_id).status == "paired"
