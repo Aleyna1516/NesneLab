@@ -5,11 +5,35 @@
 ## 2. Proje Modülleri
 
 ### 2.1 Modül 1 – Cihaz Yönetimi
-- Modülün amacı:
-- Temel özellikleri:
-- Kullanılan sınıflar:
-- Kullanılan OOP kavramları:
-- Test ve çalıştırma komutları:
+
+**Modülün amacı:**
+Kullanıcıların giyilebilir sağlık takip cihazlarını sisteme tanıtmasını, cihazları kullanıcı hesaplarıyla eşleştirmesini ve cihazların bağlantı, pil ve kullanım durumlarını yönetmesini sağlamak.
+
+**Temel özellikleri:**
+- Akıllı saat (SmartWatch), fitness bilekliği (FitnessBand) ve akıllı yüzük (SmartRing) cihazlarının oluşturulması
+- Cihazların kullanıcılarla eşleştirilmesi
+- Cihaz eşleştirme durumunun kontrol edilmesi
+- Cihaz bağlantı durumlarının takip edilmesi
+- Cihazların pil seviyelerinin görüntülenmesi ve güncellenmesi
+- Düşük pil seviyesinin tespit edilmesi
+- Cihazların kullanım dışı bırakılması (retire)
+- Cihazların listelenmesi ve cihaz durumlarının raporlanması
+- Toplu pil seviyesi güncelleme işlemlerinin gerçekleştirilmesi
+
+**Kullanılan sınıflar:**
+- 'WearableDeviceBase': Giyilebilir cihazlar için soyut temel sınıf.
+- 'SmartWatch': Akıllı saat cihazını temsil eder.
+- 'FitnessBand': Fitness bilekliğini temsil eder.
+- 'SmartRing': Akıllı yüzük cihazını temsil eder.
+- 'DeviceRepository': Cihaz verilerinin saklanmasını ve yönetilmesini sağlar.
+- 'DeviceService': Cihaz işlemlerinin ve iş kurallarının yürütülmesini sağlar.
+
+**Kullanılan OOP kavramları:**
+- **Soyutlama (Abstraction):** `WearableDeviceBase` sınıfı ile ortak cihaz özellikleri ve davranışları tanımlanmıştır.
+- **Kalıtım (Inheritance):** 'SmartWatch', 'FitnessBand' ve 'SmartRing' sınıfları temel cihaz sınıfından türetilmiştir.
+- **Çok biçimlilik (Polymorphism):** Farklı cihaz türleri ortak arayüz üzerinden yönetilebilir.
+- **Kapsülleme (Encapsulation):** Cihaz özelliklerine kontrollü erişim ve güncelleme sağlanmıştır.
+- **Hata yönetimi (Exception Handling):** Geçersiz cihaz işlemleri ve hatalı durumlar için hata yönetimi uygulanmıştır.
 
 ### 2.2 Modül 2 – Ölçüm Yönetimi
 - Modülün amacı:
