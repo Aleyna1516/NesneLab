@@ -235,3 +235,18 @@ class DeviceService:
         if not self.repository.exists(device_id):
             return False
         return self.repository.get_by_id(device_id).status == "paired"
+    # Birden fazla cihazın pilini birlikte günceller, biri hatalıysa hiçbirini değiştirmez
+    def update_battery_bulk(self, battery_levels):
+        if not isinstance(battery_levels, dict):
+            raise TypeError("Pil seviyeleri sözlük olarak verilmeli")
+        if not battery_levels:
+            raise ValueError("Güncellenecek en az bir cihaz verilmeli")
+        for device_id, level in battery_levels.items():
+            device = self.repository.get_by_id(device_id)
+            if device.is_retired():
+                raise RetiredDeviceError("Kullanımdan kaldırılmış cihazın pili güncellenemez")
+            if not WearableDeviceBase.is_valid_percentage(level):
+                raise ValueError("Pil seviyesi 0 ile 100 arasında tam sayı olmalı")
+        for device_id, level in battery_levels.items():
+            self.repository.get_by_id(device_id).update_battery(level)
+        return len(battery_levels)
