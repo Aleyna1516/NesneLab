@@ -1,6 +1,10 @@
 # NesneLab – Giyilebilir Sağlık Takip Sistemi
 ## 1. Proje Hakkında
-[Projenin amacı ve genel açıklaması eklenecektir.]
+NesneLab, kullanıcıların fiziksel aktivitelerini ve sağlık verilerini takip etmelerini sağlamak amacıyla geliştirilen Python tabanlı bir Giyilebilir Sağlık Takip Sistemi projesidir.
+
+Proje; giyilebilir cihazların yönetilmesi, cihazlardan elde edilen sağlık ölçümlerinin alınması ve doğrulanması, kullanıcıların günlük hedeflerinin takip edilmesi ve gerekli durumlarda uyarılar oluşturulmasını kapsamaktadır.
+
+Sistem, Nesne Yönelimli Programlama (OOP) prensipleri doğrultusunda dört ayrı modüle ayrılarak geliştirilmiştir.
 
 ## 2. Proje Modülleri
 
@@ -288,8 +292,16 @@ Testler sonucunda modüllerin beklenen davranışları gerçekleştirip gerçekl
 ### 7.2 Öğrencilerin Geliştirdiği Dosyalar ve Sınıflar
 
 - *Aleyna Turan – Modül 1:* Cihaz Yönetimi
-  - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
-
+  - "app/module_1/base.py"
+  - "app/module_1/implementations.py"
+  - "app/module_1/repository.py"
+  - "app/module_1/exceptions.py"
+  - "WearableDeviceBase"
+  - "SmartWatch"
+  - "FitnessBand"
+  - "SmartRing"
+  - "DeviceRepository"
+  - "DeviceService"
 - *Ali Tarık Şimşek – Modül 2:* Ölçüm Yönetimi
   - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
 
