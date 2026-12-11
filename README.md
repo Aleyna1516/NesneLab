@@ -127,16 +127,182 @@ python -m app.module_3.demo
 - Test ve çalıştırma komutları:
 
 ## 3. Kullanılan Teknolojiler
-[Ekip tarafından doldurulacaktır.]
+
+Python: Projenin geliştirilmesinde kullanılan programlama dili.
+
+Visual Studio Code: Kod geliştirme ve düzenleme ortamı.
+
+Git: Sürüm kontrolü ve kod değişikliklerinin takibi.
+
+GitHub: Proje kaynak kodlarının saklanması ve ekip çalışmasının yürütülmesi.
+
+unittest: Modüllerin test edilmesi için kullanılan Python test kütüphanesi.
 
 ## 4. Proje Klasör Yapısı
-[Ekip tarafından doldurulacaktır.]
+
+
+text
+NesneLab/
+│
+├── app/
+│   ├── module_1/
+│   │   ├── base.py
+│   │   ├── implementations.py
+│   │   ├── repository.py
+│   │   ├── exceptions.py
+│   │   └── demo.py
+│   │
+│   ├── module_2/
+│   │   ├── base.py
+│   │   ├── implementations.py
+│   │   ├── repository.py
+│   │   ├── exceptions.py
+│   │   └── demo.py
+│   │
+│   ├── module_3/
+│   │   ├── base.py
+│   │   ├── implementations.py
+│   │   ├── repository.py
+│   │   └── demo.py
+│   │
+│   └── module_4/
+│       ├── base.py
+│       ├── implementations.py
+│       ├── repository.py
+│       └── demo.py
+│
+├── tests/
+│   ├── test_module_1.py
+│   ├── test_module_2.py
+│   ├── test_module_3.py
+│   └── test_module_4.py
+│
+├── main.py
+├── README.md
+├── github.txt
+└── requirements.txt
 
 ## 5. Kurulum ve Çalıştırma
-[Ekip tarafından doldurulacaktır.]
+
+### 5.1 Projenin İndirilmesi
+
+Projeyi GitHub üzerinden bilgisayara indirmek için terminalde aşağıdaki komutlar çalıştırılır:
+
+bash
+git clone [GitHub Repo Bağlantısı]
+cd NesneLab
+
+
+### 5.2 Projenin Çalıştırılması
+
+Projenin ana entegrasyon senaryosunu çalıştırmak için proje ana dizininde aşağıdaki komut kullanılır:
+
+bash
+python main.py
+
+
+### 5.3 Modül Demolarının Çalıştırılması
+
+Her modülü ayrı ayrı çalıştırmak için aşağıdaki komutlar kullanılır:
+
+*Modül 1 – Cihaz Yönetimi*
+
+bash
+python -m app.module_1.demo
+
+
+*Modül 2 – Ölçüm Yönetimi*
+
+bash
+python -m app.module_2.demo
+
+
+*Modül 3 – Hedef Yönetimi*
+
+bash
+python -m app.module_3.demo
+
+
+*Modül 4 – Uyarı Yönetimi*
+
+bash
+python -m app.module_4.demo
+
 
 ## 6. Testler
-[Ekip tarafından doldurulacaktır.]
+
+Proje kapsamında geliştirilen modüllerin doğru çalıştığını kontrol etmek amacıyla Python unittest kütüphanesi kullanılarak birim testleri hazırlanmıştır.
+
+### 6.1 Tüm Testlerin Çalıştırılması
+
+Projede bulunan tüm testleri çalıştırmak için:
+
+bash
+python -m unittest discover -s tests -v
+
+
+### 6.2 Modüllerin Ayrı Ayrı Test Edilmesi
+
+*Modül 1 – Cihaz Yönetimi*
+
+bash
+python -m unittest tests.test_module_1
+
+
+*Modül 2 – Ölçüm Yönetimi*
+
+bash
+python -m unittest tests.test_module_2
+
+
+*Modül 3 – Hedef Yönetimi*
+
+bash
+python -m unittest tests.test_module_3
+
+
+*Modül 4 – Uyarı Yönetimi*
+
+bash
+python -m unittest tests.test_module_4
+
+Testler sonucunda modüllerin beklenen davranışları gerçekleştirip gerçekleştirmediği kontrol edilir. Başarılı testler "OK" çıktısı ile raporlanır.
 
 ## 7. Ekip Bilgileri
-[Ekip üyeleri ve görev dağılımı eklenecektir.]
+
+*Ekip Numarası:* 23
+
+*Ekip Adı:* NesneLab
+
+*Proje Konusu:* Giyilebilir Sağlık Takip Sistemi
+
+### 7.1 Ekip Üyeleri ve Görev Dağılımı
+
+| Ekip Üyesi | GitHub Kullanıcı Adı | Sorumlu Olduğu Modül |
+|---|---|---|
+| Aleyna Turan | Aleyna1516 | Modül 1 – Cihaz Yönetimi |
+| Ali Tarık Şimşek | hantofBZ | Modül 2 – Ölçüm Yönetimi |
+| Gizem Alsaç | gizemalsac | Modül 3 – Hedef Yönetimi |
+| Ayşe Ecrin Yıldız | ayseecrin26 | Modül 4 – Uyarı Yönetimi |
+
+### 7.2 Öğrencilerin Geliştirdiği Dosyalar ve Sınıflar
+
+- *Aleyna Turan – Modül 1:* Cihaz Yönetimi
+  - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
+
+- *Ali Tarık Şimşek – Modül 2:* Ölçüm Yönetimi
+  - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
+
+- *Gizem Alsaç – Modül 3:* Hedef Yönetimi
+  - "app/module_3/base.py"
+  - "app/module_3/implementations.py"
+  - "app/module_3/repository.py"
+  - "GoalBase"
+  - "DailyStepGoal"
+  - "SleepDurationGoal"
+  - "ActiveMinutesGoal"
+  - "GoalRepository"
+  - "GoalService"
+
+- *Ayşe Ecrin Yıldız – Modül 4:* Uyarı Yönetimi
+  - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
