@@ -293,15 +293,21 @@ Testler sonucunda modüllerin beklenen davranışları gerçekleştirip gerçekl
 
 - *Aleyna Turan – Modül 1:* Cihaz Yönetimi
   - "app/module_1/base.py"
+  - "app/module_1/demo.py"
   - "app/module_1/implementations.py"
   - "app/module_1/repository.py"
   - "app/module_1/exceptions.py"
+  - "tests/test_module_1.py"
   - "WearableDeviceBase"
   - "SmartWatch"
   - "FitnessBand"
   - "SmartRing"
   - "DeviceRepository"
   - "DeviceService"
+  - "DeviceError"
+  - "DeviceNotFoundError"
+  - "DuplicateDeviceError"
+  - "RetiredDeviceError"
 - *Ali Tarık Şimşek - Modül 2:* Ölçüm Yönetimi
   - `app/module_2/exceptions.py`
   - `app/module_2/base.py`
