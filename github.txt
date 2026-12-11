@@ -1,0 +1,23 @@
+Ekip Numarası: 23
+Ekip Adı: NesneLab
+
+GitHub Repo Bağlantısı:
+https://github.com/Aleyna1516/NesneLab
+
+Ekip Üyeleri:
+
+1. Ad Soyad: Aleyna Turan
+   GitHub Kullanıcı Adı: Aleyna1516
+   Sorumlu Modül: Modül 1 – Cihaz Yönetimi
+
+2. Ad Soyad: Ali Tarık Şimşek
+   GitHub Kullanıcı Adı: hantofBZ
+   Sorumlu Modül: Modül 2 – Ölçüm Yönetimi
+
+3. Ad Soyad: Gizem Alsaç
+   GitHub Kullanıcı Adı: gizemalsac
+   Sorumlu Modül: Modül 3 – Hedef Yönetimi
+
+4. Ad Soyad: Ayşe Ecrin Yıldız
+   GitHub Kullanıcı Adı: ayseecrin26
+   Sorumlu Modül: Modül 4 – Uyarı Yönetimi

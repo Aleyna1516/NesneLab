@@ -13,6 +13,9 @@ from app.module_2.implementations import (
     SleepMeasurement,
 )
 
+# MODUL 3 - Hedef Yonetimi
+from app.module_3.repository import GoalRepository
+from app.module_3.implementations import GoalService
 
 def main():
     print("\n========== GİYİLEBİLİR SAĞLIK TAKİP SİSTEMİ ==========\n")
@@ -50,6 +53,57 @@ def main():
 
     print("Adım, nabız ve uyku ölçümleri alındı.")
     print("Ölçümlerin doğrulama işlemi tamamlandı.")
+
+    # 3. MODUL: HEDEF YONETIMI
+
+    print("\n3. HEDEF YONETIMI")
+    goal_repository = GoalRepository()
+    goal_service = GoalService(goal_repository)
+    # Adim hedefi olusturma
+    step_goal = goal_service.create_goal(
+        "step",
+        "GOAL-001",
+        owner_name,
+        10000,
+        today,
+        step_length=0.75)
+
+    # Uyku hedefi olusturma
+    sleep_goal = goal_service.create_goal(
+        "sleep",
+        "GOAL-002",
+        owner_name,
+        8.0,
+        today,
+        bedtime=time(23, 0))
+    # Olcumlerle hedef ilerlemesini guncelleme
+    goal_service.update_daily_steps(
+        "GOAL-001",
+        [step_measurement],
+        band)
+    goal_service.update_sleep_duration(
+        "GOAL-002",
+        [sleep_measurement],
+        band )
+    print("Adim hedefi:", owner_name)
+    print("Tamamlanma yuzdesi:", step_goal.completion_percentage())
+
+    print("\nUyku hedefi:", owner_name)
+    print("Tamamlanma yuzdesi:", sleep_goal.completion_percentage())
+
+    # Suresi gecmis hedef olusturma
+    expired_goal = goal_service.create_goal(
+        "step",
+        "GOAL-003",
+        owner_name,
+        10000,
+        today - timedelta(days=2),
+        step_length=0.75)
+    # Suresi gecen hedefleri isaretleme
+    goal_service.mark_expired_goals(today)
+    print(
+        "\nKacirilan hedef sayisi:",
+        goal_service.get_goal_statistics(owner_name)["status_counts"]["missed"])
 
 
 if __name__ == "__main__":
