@@ -17,6 +17,9 @@ from app.module_2.implementations import (
 from app.module_3.repository import GoalRepository
 from app.module_3.implementations import GoalService
 
+# MODÜL 4 - Uyarı Yönetimi
+from app.module_4.repository import AlertRepository, AlertService, AlertController
+
 def main():
     print("\n========== GİYİLEBİLİR SAĞLIK TAKİP SİSTEMİ ==========\n")
 
@@ -104,6 +107,36 @@ def main():
     print(
         "\nKacirilan hedef sayisi:",
         goal_service.get_goal_statistics(owner_name)["status_counts"]["missed"])
+
+    # 4. MODÜL: UYARI YÖNETİMİ
+    print("\n4. UYARI YÖNETİMİ")
+    alert_repository = AlertRepository()
+    alert_service = AlertService(alert_repository)
+    alert_controller = AlertController(alert_service)
+
+    # Düşük pil uyarısı
+    device_alert = alert_controller.create_alert_from_device(
+        1, band, now
+    )
+
+    # Olağandışı nabız uyarısı
+    heart_alert = alert_controller.create_alert_from_measurement(
+        2, heart_measurement, band, now
+    )
+
+    # Kaçırılan hedef uyarısı
+    goal_alert = alert_controller.create_alert_from_goal(
+        3, expired_goal, now
+    )
+
+    print("Düşük pil uyarısı:", device_alert is not None)
+    print("Olağandışı nabız uyarısı:", heart_alert is not None)
+    print("Kaçırılan hedef uyarısı:", goal_alert is not None)
+
+    print("\nUyarı özeti:")
+    print(alert_controller.get_alert_type_summary())
+
+    print("\n========== TÜM MODÜLLER ÇALIŞTI ==========")
 
 
 if __name__ == "__main__":

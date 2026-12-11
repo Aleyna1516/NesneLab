@@ -124,11 +124,65 @@ python -m app.module_3.demo
 ```
 
 ### 2.4 Modül 4 – Uyarı Yönetimi
-- Modülün amacı:
-- Temel özellikleri:
-- Kullanılan sınıflar:
-- Kullanılan OOP kavramları:
-- Test ve çalıştırma komutları:
+
+**Sorumlu üye:** Ayşe Ecrin Yıldız
+
+**Modülün amacı:**
+
+Giyilebilir cihazlardan gelen ölçümlere, cihazların pil seviyelerine ve kullanıcı hedeflerine bağlı olarak otomatik uyarılar oluşturmak, bu uyarıları önceliklendirmek ve yönetmek.
+
+**Temel özellikleri:**
+- Batarya, hedef ve anormal değer uyarıları oluşturma
+- Uyarı ekleme, silme ve kimlik numarasına göre arama
+- Kullanıcıya ve öncelik seviyesine göre uyarıları filtreleme
+- Uyarıları öncelik seviyesine göre sıralama
+- Uyarı durumlarını güncelleme
+- Uyarıları görüldü olarak işaretleme ve kapatma
+- Tekrar eden aktif uyarıları birleştirme
+- Düşük pil seviyesinde otomatik uyarı oluşturma
+- Doğrulanmış olağandışı ölçümlerden uyarı oluşturma
+- Tamamlanamayan hedeflerden otomatik uyarı oluşturma
+- Uyarı türlerine göre özet ve ayrıntılı rapor oluşturma
+- Kullanıcıya özel uyarı istatistikleri oluşturma
+- Toplu uyarı yönetimi
+- Diğer üç modülle entegrasyon
+
+**Kullanılan sınıflar:**
+- `AlertBase`: Soyut temel uyarı sınıfı.
+- `BatteryAlert`: Batarya uyarısı sınıfı.
+- `GoalReminderAlert`: Hedef uyarısı sınıfı.
+- `AbnormalValueAlert`: Anormal ölçüm uyarısı sınıfı.
+- `AlertRepository`: Uyarıların depolanması ve yönetimi.
+- `AlertService`: Uyarılara ilişkin iş kurallarının yönetimi.
+- `AlertController`: Servis katmanı ile iletişimin sağlanması.
+
+**Kullanılan OOP kavramları:**
+- Soyutlama
+- Kalıtım
+- Çok biçimlilik
+- Kapsülleme
+- Metot ezme (Override)
+- Sınıf metotları (Classmethod)
+- Statik metotlar (Staticmethod)
+- Getter ve setter metotları
+- Hata yönetimi
+
+**Testler:**
+
+Modül kapsamında nesne oluşturma, veri doğrulama,
+repository, service, controller ve modüller arası
+entegrasyon işlemlerini kapsayan 51 test bulunmaktadır.
+Son test çalıştırmasında tüm testler başarıyla tamamlanmıştır.
+
+**Test komutu:**
+```bash
+python -m unittest tests.test_module_4 -v
+```
+
+**Demo komutu:**
+```bash
+python -m app.module_4.demo
+```
 
 ## 3. Kullanılan Teknolojiler
 
@@ -335,5 +389,16 @@ Testler sonucunda modüllerin beklenen davranışları gerçekleştirip gerçekl
   - "GoalRepository"
   - "GoalService"
 
-- *Ayşe Ecrin Yıldız – Modül 4:* Uyarı Yönetimi
-  - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
+- **Ayşe Ecrin Yıldız – Modül 4:** Uyarı Yönetimi
+  - "app/module_4/base.py"
+  - "app/module_4/implementations.py"
+  - "app/module_4/repository.py"
+  - "app/module_4/demo.py"
+  - "tests/test_module_4.py"
+  - "AlertBase"
+  - "BatteryAlert"
+  - "GoalReminderAlert"
+  - "AbnormalValueAlert"
+  - "AlertRepository"
+  - "AlertService"
+  - "AlertController"
