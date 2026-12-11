@@ -35,12 +35,44 @@ Kullanıcıların giyilebilir sağlık takip cihazlarını sisteme tanıtmasın�
 - **Kapsülleme (Encapsulation):** Cihaz özelliklerine kontrollü erişim ve güncelleme sağlanmıştır.
 - **Hata yönetimi (Exception Handling):** Geçersiz cihaz işlemleri ve hatalı durumlar için hata yönetimi uygulanmıştır.
 
-### 2.2 Modül 2 – Ölçüm Yönetimi
-- Modülün amacı:
-- Temel özellikleri:
-- Kullanılan sınıflar:
-- Kullanılan OOP kavramları:
-- Test ve çalıştırma komutları:
+### 2.2 Modül 2 - Ölçüm Yönetimi
+
+**Sorumlu üye:** Ali Tarık Şimşek
+
+**Modülün amacı:**
+
+Eşleşmiş giyilebilir cihazlardan gelen adım, nabız ve uyku ölçümlerinin kaydedilmesini, doğrulanmasını, arşivlenmesini ve özetlenmesini sağlamak.
+
+**Temel özellikleri:**
+- Adım, nabız ve uyku ölçümleri oluşturma ve eşleşmiş cihaz kontrolü yapma
+- Ölçümleri tür bazlı kurallara göre doğrulama, reddetme ve arşivleme
+- Günlük özet, haftalık ortalama, tür bazlı istatistik (min/max/ortalama/medyan) ve günlük trend karşılaştırması üretme
+- Cihaz, tarih aralığı, durum, tür ve değer aralığına göre filtreleme
+- Anormal nabız ve yetersiz uyku kayıtlarını tespit etme
+- Ölçüm verilerini JSON formatında dışa ve içe aktarma
+
+**Kullanılan sınıflar:**
+- `app/module_2/exceptions.py`: `MeasurementError`, `InvalidMeasurementValueError`, `InvalidStatusTransitionError`, `MeasurementNotFoundError`, `DuplicateMeasurementError`, `DeviceNotPairedError`
+- `app/module_2/base.py`: `MeasurementBase`
+- `app/module_2/implementations.py`: `StepMeasurement`, `HeartRateMeasurement`, `SleepMeasurement`, `MeasurementService`
+- `app/module_2/repository.py`: `MeasurementRepository`
+
+**Kullanılan OOP kavramları:**
+- Soyutlama (`ABC`, `@abstractmethod`)
+- Kalıtım (`MeasurementBase` -> `StepMeasurement`, `HeartRateMeasurement`, `SleepMeasurement`)
+- Çok biçimlilik (`validate_batch`, `build_polymorphic_summaries`)
+- Kapsülleme (`@property` ve `@setter` doğrulamaları, durum geçiş kuralları)
+- Hata yönetimi (özel istisna hiyerarşisi)
+
+**Test komutu:**
+```bash
+python -m unittest tests/test_module_2.py -v
+```
+
+**Demo komutu:**
+```bash
+python -m app.module_2.demo
+```
 
 ### 2.3 Modül 3 – Hedef Yönetimi
 
