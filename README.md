@@ -183,8 +183,8 @@ NesneLab/
 │
 ├── main.py
 ├── README.md
-├── github.txt
-└── requirements.txt
+└── github.txt
+
 
 ## 5. Kurulum ve Çalıştırma
 
@@ -302,8 +302,21 @@ Testler sonucunda modüllerin beklenen davranışları gerçekleştirip gerçekl
   - "SmartRing"
   - "DeviceRepository"
   - "DeviceService"
-- *Ali Tarık Şimşek – Modül 2:* Ölçüm Yönetimi
-  - Sorumlu olduğu modüle ait kaynak kodları, sınıflar ve testler.
+- *Ali Tarık Şimşek - Modül 2:* Ölçüm Yönetimi
+  - `app/module_2/exceptions.py`
+  - `app/module_2/base.py`
+  - `app/module_2/implementations.py`
+  - `app/module_2/repository.py`
+  - `app/module_2/demo.py`
+  - `tests/test_module_2.py`
+  - `main.py` (Modül 2 - Ölçüm Yönetimi entegrasyonu)
+  - `MeasurementBase`
+  - `StepMeasurement`
+  - `HeartRateMeasurement`
+  - `SleepMeasurement`
+  - `MeasurementRepository`
+  - `MeasurementService`
+  - `MeasurementError`, `InvalidMeasurementValueError`, `InvalidStatusTransitionError`, `MeasurementNotFoundError`, `DuplicateMeasurementError`, `DeviceNotPairedError`
 
 - *Gizem Alsaç – Modül 3:* Hedef Yönetimi
   - "app/module_3/base.py"
