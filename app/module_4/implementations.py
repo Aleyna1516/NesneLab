@@ -19,17 +19,17 @@ class BatteryAlert(AlertBase):
         self._device_id=value.strip()
     # Pil seviyesine göre otomatik batarya uyarısı oluşturur.
     @classmethod
-    def create_low_battery_alert(cls,alert_id,owner_name,created_at,device_id,batery_level):
-        if not isinstance(batery_level,int) or isinstance(batery_level,bool) or not 0<=batery_level<=100:
-            raise ValueError("Pil seviyesi 0-100 arasında tam sayı olmalıdır olmalıdır.")
-        if batery_level>=20:
+    def create_low_battery_alert(cls,alert_id,owner_name,created_at,device_id,battery_level):
+        if not isinstance(battery_level,int) or isinstance(battery_level,bool) or not 0<=battery_level<=100:
+            raise ValueError("Pil seviyesi 0-100 arasında tam sayı olmalıdır.")
+        if battery_level>=20:
             return None
-        elif 10<batery_level<20:
+        elif 10<=battery_level<20:
             priority="High"
             message="Pil seviyesi %20'nin altında"
         else :
             priority="Critical"
-            message="Pil seviyesi %10'nun altında"
+            message="Pil seviyesi %10'un altında"
         return cls(alert_id,owner_name,message,priority,created_at,"New",device_id)
     # Batarya uyarısının türünü döndürür.
     def get_alert_type(self):

@@ -22,7 +22,7 @@ class AlertBase(ABC):
         self._message=value.strip()
     # Öncelik seviyesini doğrular ve düzenler.
     @staticmethod
-    def is_vaild_priority(value):
+    def is_valid_priority(value):
         if not isinstance(value,str):
             raise ValueError("geçersiz öncelik")
         value=value.strip().title()
@@ -36,10 +36,10 @@ class AlertBase(ABC):
     # Öncelik seviyesini doğrulayarak kaydeder.
     @priority.setter
     def priority(self,value):
-        self._priority=self.is_vaild_priority(value)
+        self._priority=self.is_valid_priority(value)
     # Uyarı durumunu doğrular ve düzenler.
     @staticmethod
-    def is_vaild_status(value):
+    def is_valid_status(value):
         if not isinstance(value,str):
             raise ValueError("Geçersiz durum")
         value=value.strip().title()
@@ -53,7 +53,7 @@ class AlertBase(ABC):
     # Uyarı durumunu doğrulayarak kaydeder.
     @status.setter
     def status(self, value):
-        self._status=self.is_vaild_status(value)
+        self._status=self.is_valid_status(value)
     # Uyarının kimlik numarasını döndürür.
     @property
     def alert_id(self):
@@ -81,7 +81,7 @@ class AlertBase(ABC):
     # Uyarının oluşturulma tarihini doğrulayarak kaydeder.
     @created_at.setter
     def created_at(self,value):
-        if  not isinstance(value,datetime) or value>datetime.now():
+        if  not isinstance(value,datetime) or value>datetime.now(value.tzinfo):
             raise ValueError("Oluşturulma tarihi geçerli bir datetime değeri olmalı ve gelecekten olamaz.")
         self._created_at=value
     # Alt sınıfların uyarı türünü belirlemesini zorunlu kılar.

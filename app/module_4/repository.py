@@ -1,3 +1,4 @@
+from app.module_4.base import AlertBase
 from app.module_4.implementations import BatteryAlert, GoalReminderAlert, AbnormalValueAlert
 from app.module_1.base import WearableDeviceBase
 from app.module_2.implementations import HeartRateMeasurement
@@ -39,6 +40,7 @@ class AlertRepository:
         return user_alerts
     # Öncelik seviyesine göre uyarıları filtreler.
     def get_by_priority(self,priority):
+        priority=AlertBase.is_valid_priority(priority)
         priority_alerts=[]
         for alert in self.alerts:
             if alert.priority==priority:
@@ -111,7 +113,7 @@ class AlertService:
     # İş kurallarına uygun olarak uyarı durumunu günceller.
     def update_status(self,alert_id,new_status):
         alert=self.get_alert(alert_id)
-        new_status=alert.is_vaild_status(new_status)
+        new_status=alert.is_valid_status(new_status)
         if alert.status=="Dismissed" and new_status!="Dismissed":
             raise ValueError("Kapatılmış uyarı tekrar açılmaz.")
         self.repository.update_status(alert_id,new_status)
@@ -128,8 +130,8 @@ class AlertService:
         self.update_status(alert_id,"Dismissed")
         return self.get_alert(alert_id)
     # Pil seviyesine göre otomatik uyarı oluşturur ve depoya kaydeder.
-    def create_battery_alert(self,alert_id,owner_name,created_at,device_id,batery_level):
-        alert=BatteryAlert.create_low_battery_alert(alert_id,owner_name,created_at,device_id,batery_level)
+    def create_battery_alert(self,alert_id,owner_name,created_at,device_id,battery_level):
+        alert=BatteryAlert.create_low_battery_alert(alert_id,owner_name,created_at,device_id,battery_level)
         if alert is None:
             return None
         return self.create_alert(alert)
@@ -142,11 +144,11 @@ class AlertService:
     # Olağan dışı ölçüm için otomatik uyarı oluşturur ve depoya kaydeder.
     def create_abnormal_alert(self,alert_id,owner_name,created_at,measurement_type,measured_value,is_abnormal):
         if not isinstance(is_abnormal,bool):
-            raise ValueError("Ölçümün olağan dışı olma durumu boolen olmalıdır.")
+            raise ValueError("Ölçümün olağan dışı olma durumu boolean olmalıdır.")
         if is_abnormal==False:
             return None
         priority="High"
-        message=f"{measurement_type} ölçümünde olağandışı değer tespis edildi: {measured_value}"
+        message=f"{measurement_type} ölçümünde olağandışı değer tespit edildi: {measured_value}"
         alert=AbnormalValueAlert(alert_id,owner_name,message,priority,created_at,"New",measurement_type,measured_value)
         return self.create_alert(alert)
     # Cihaz bilgilerini kullanarak otomatik batarya uyarısı oluşturur.
@@ -180,7 +182,10 @@ class AlertService:
         return self.create_goal_alert(alert_id,goal.owner_name,created_at,goal.goal_id,goal.status)
     # Farklı uyarı türlerini ortak metot üzerinden sayarak özetler.
     def get_alert_type_summary(self):
-        alerts=self.get_all_alerts()
+        try:
+            alerts=self.get_all_alerts()
+        except ValueError:
+            return {}
         summary={}
         for alert in alerts:
             alert_type=alert.get_alert_type()
@@ -191,12 +196,40 @@ class AlertService:
         return summary
     # Farklı uyarı türlerinin kendilerine özgü ayrıntılarını raporlar.
     def get_alert_details_report(self):
-        alerts=self.get_all_alerts()
+        try:
+            alerts=self.get_all_alerts()
+        except ValueError:
+            return []
         report=[]
         for alert in alerts:
             details=alert.get_alert_details()
             report.append({"alert_id":alert.alert_id,"owner_name":alert.owner_name,"alert_type":alert.get_alert_type(),"details":details,"priority":alert.priority,"status":alert.status})
         return report
+    # Kullanıcının uyarılarını durumlarına göre sayarak istatistik oluşturur.
+    def get_user_alert_statistics(self,name):
+        alerts=self.get_user_alerts(name)
+        statistics={"Total":len(alerts),"New":0,"Seen":0,"Dismissed":0,"Resolved":0}
+        for alert in alerts:
+            statistics[alert.status]+=1
+        return statistics
+    # Kullanıcının tüm yeni uyarılarını görüldü olarak işaretler.
+    def mark_all_as_seen(self,name):
+        alerts=self.get_user_alerts(name)
+        count=0
+        for alert in alerts:
+            if alert.status=="New":
+                self.mark_as_seen(alert.alert_id)
+                count+=1
+        return count
+    # Kullanıcının aktif uyarılarını toplu olarak kapatır.
+    def dismiss_all_alerts(self,name):
+        alerts=self.get_user_alerts(name)
+        count=0
+        for alert in alerts:
+            if alert.status in ("New","Seen"):
+                self.dismiss_alert(alert.alert_id)
+                count+=1
+        return count
 
  # Uyarı yönetimi isteklerini servis katmanına iletir.    
 class AlertController:
@@ -257,3 +290,13 @@ class AlertController:
     # Uyarıların ayrıntılı raporunu servisten getirir.
     def get_alert_details_report(self):
         return self.service.get_alert_details_report()
+    # Kullanıcıya ait uyarı istatistiklerini servisten getirir.
+    def get_user_alert_statistics(self,name):
+        return self.service.get_user_alert_statistics(name)
+        # Toplu görüldü işlemini servise iletir.
+    def mark_all_as_seen(self,name):
+        return self.service.mark_all_as_seen(name)
+    # Toplu uyarı kapatma işlemini servise iletir.
+    def dismiss_all_alerts(self,name):
+        return self.service.dismiss_all_alerts(name)
+    

@@ -224,3 +224,27 @@ print("="*60)
 report=controller.get_alert_details_report()
 for alert in report:
     print(f"{alert["alert_id"]} | {alert["alert_type"]} | {alert["details"]}")
+
+print("\n" + "="*60)
+print("13. KULLANICIYA ÖZEL UYARI İSTATİSTİKLERİ".center(60))
+print("="*60)
+
+# Kullanıcıya ait uyarıların durum bazlı istatistiklerini gösterir.
+statistics=controller.get_user_alert_statistics("Ayşe")
+for key,value in statistics.items():
+    print(f"{key}:{value}")
+
+print("\n" + "="*60)
+print("14. TOPLU UYARI YÖNETİMİ".center(60))
+print("="*60)
+
+# Kullanıcının yeni uyarılarını toplu olarak görüldü yapar.
+seen_count=controller.mark_all_as_seen("Ayşe")
+print(f"Görüldü olarak işaretlenen uyarı sayısı: {seen_count}")
+
+# Kullanıcının aktif uyarılarını toplu olarak kapatır.
+dismissed_count=controller.dismiss_all_alerts("Ayşe")
+print(f"Kapatılan uyarı sayısı: {dismissed_count}")
+
+for alert in controller.get_user_alerts("Ayşe"):
+    print(f"Uyarı ID: {alert.alert_id} | Durum: {alert.status}")

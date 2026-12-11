@@ -162,6 +162,7 @@ class TestAlertRepository(unittest.TestCase):
         self.assertIn(alert1,priority_alerts)
         self.assertIn(alert3,priority_alerts)
         self.assertNotIn(alert2,priority_alerts)
+        self.assertEqual(repository.get_by_priority("high"),priority_alerts)
     # Uyarının durumunun başarıyla güncellendiğini test eder.
     def test_update_status(self):
         repository=AlertRepository()
@@ -245,6 +246,14 @@ class TestAlertService(unittest.TestCase):
         service=AlertService(repository)
         battery_alert=service.create_battery_alert(1,"Ecrin",datetime(2026,12,1),"101",20)
         self.assertIsNone(battery_alert)
+    # Kritik ve yüksek öncelikli pil uyarılarının sınır değerlerini test eder.
+    def test_battery_level_boundaries(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        battery_alert=service.create_battery_alert(1,"Ayşe",datetime(2026,12,1),"101",9)
+        battery_alert2=service.create_battery_alert(2,"Ecrin",datetime(2026,12,1),"102",10) 
+        self.assertEqual(battery_alert.priority,"Critical")
+        self.assertEqual(battery_alert2.priority,"High")     
     # Tamamlanmayan hedef için otomatik uyarı oluşturulmasını test eder.
     def test_create_missed_goal_alert(self):
         repository=AlertRepository()
@@ -273,6 +282,28 @@ class TestAlertService(unittest.TestCase):
         service=AlertService(repository) 
         abnormal_alert=service.create_abnormal_alert(1,"Yıldız",datetime(2026,12,1),"Nabız",80,False)
         self.assertIsNone(abnormal_alert)
+    # Boş depoda özet ve ayrıntı raporunun boş sonuç döndürdüğünü test eder.
+    def test_empty_alert_reports(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        self.assertEqual(service.get_alert_type_summary(),{})
+        self.assertEqual(service.get_alert_details_report(),[])
+    # Kullanıcıya özel uyarı istatistiklerinin doğru hesaplandığını test eder.
+    def test_user_alert_statistics(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        battery_alert=BatteryAlert(1,"Ayşe","Pil seviyesi düşük","High",datetime(2026,12,1),"New","101") 
+        goal_alert=GoalReminderAlert(2,"Ayşe","Hedef tamamlandı","Medium",datetime(2026,12,1),"Seen","H001")
+        abnormal_alert=AbnormalValueAlert(3,"Ecrin","Olağan dışı ölçüm","Critical",datetime(2026,12,1),"New","Nabız",185)  
+        service.create_alert(battery_alert) 
+        service.create_alert(goal_alert)
+        service.create_alert(abnormal_alert)
+        statistics=service.get_user_alert_statistics("Ayşe")
+        self.assertEqual(statistics["Total"],2)
+        self.assertEqual(statistics["New"],1)
+        self.assertEqual(statistics["Seen"],1)
+        self.assertEqual(statistics["Dismissed"],0)
+        self.assertEqual(statistics["Resolved"],0)
 # Controller katmanının servis ile doğru iletişim kurduğunu test eder.
 class TestAlertController(unittest.TestCase):
     # Controller üzerinden uyarı oluşturulmasını test eder.
@@ -294,6 +325,32 @@ class TestAlertController(unittest.TestCase):
         controller.update_status(1,"Resolved")
         update_alert=controller.get_alert(1)
         self.assertEqual(update_alert.status,"Resolved")  
+    # Toplu durum güncellemelerinin yalnızca ilgili kullanıcıyı etkilediğini test eder.
+    def test_bulk_alert_management(self):
+        repository=AlertRepository()
+        service=AlertService(repository)
+        controller=AlertController(service)
+        alert1=BatteryAlert(1,"Ayşe","Pil seviyesi düşük","High",datetime(2026,12,1),"New","101")
+        alert2=GoalReminderAlert(2,"Ayşe","Hedef tamamlanmadı","Medium",datetime(2026,12,1),"Seen","H001")
+        alert3=AbnormalValueAlert(3,"Ecrin","Olağan dışı ölçüm","High",datetime(2026,12,1),"New","Nabız",185)
+        alert4=BatteryAlert(4,"Ayşe","Pil uyarısı","Low",datetime(2026,12,1),"Resolved","102")
+        alert5=GoalReminderAlert(5,"Ayşe","Hedef uyarısı","Medium",datetime(2026,12,1),"Dismissed","H002")
+        for alert in (alert1,alert2,alert3,alert4,alert5):
+            controller.create_alert(alert)
+        seen_count=controller.mark_all_as_seen("Ayşe")
+        self.assertEqual(seen_count,1)
+        self.assertEqual(alert1.status,"Seen")
+        self.assertEqual(alert3.status,"New")
+        dismissed_count=controller.dismiss_all_alerts("Ayşe")
+        self.assertEqual(dismissed_count,2)
+        self.assertEqual(alert1.status,"Dismissed")
+        self.assertEqual(alert2.status,"Dismissed")
+        self.assertEqual(alert3.status,"New")
+        self.assertEqual(alert4.status,"Resolved")
+        self.assertEqual(alert5.status,"Dismissed")
+        self.assertEqual(controller.dismiss_all_alerts("Ayşe"),0)
+        self.assertEqual(controller.mark_all_as_seen("Ayşe"),0)
+    
 # Uyarı modülünün diğer modüllerle uyumlu çalışmasını test eder.
 class TestAlertIntegration(unittest.TestCase):
     # Düşük pil seviyesine sahip cihazdan batarya uyarısı oluşturulmasını test eder.
@@ -415,4 +472,4 @@ class TestAlertIntegration(unittest.TestCase):
         self.assertEqual(len(report),3)
         self.assertEqual(report[0]["details"],battery_alert.get_alert_details())
         self.assertEqual(report[1]["details"],goal_alert.get_alert_details())
-        self.assertEqual(report[2]["details"],abnormal_alert.get_alert_details())       
+        self.assertEqual(report[2]["details"],abnormal_alert.get_alert_details())  
