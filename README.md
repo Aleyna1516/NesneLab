@@ -6,6 +6,8 @@
 
 ### 2.1 Modül 1 – Cihaz Yönetimi
 
+**Sorumlu üye:** Aleyna Turan
+
 **Modülün amacı:**
 Kullanıcıların giyilebilir sağlık takip cihazlarını sisteme tanıtmasını, cihazları kullanıcı hesaplarıyla eşleştirmesini ve cihazların bağlantı, pil ve kullanım durumlarını yönetmesini sağlamak.
 
@@ -34,6 +36,16 @@ Kullanıcıların giyilebilir sağlık takip cihazlarını sisteme tanıtmasın�
 - **Çok biçimlilik (Polymorphism):** Farklı cihaz türleri ortak arayüz üzerinden yönetilebilir.
 - **Kapsülleme (Encapsulation):** Cihaz özelliklerine kontrollü erişim ve güncelleme sağlanmıştır.
 - **Hata yönetimi (Exception Handling):** Geçersiz cihaz işlemleri ve hatalı durumlar için hata yönetimi uygulanmıştır.
+
+**Test komutu:**
+```bash
+python -m unittest tests/test_module_1.py -v
+```
+
+**Demo komutu:**
+```bash
+python -m app.module_1.demo
+```
 
 ### 2.2 Modül 2 - Ölçüm Yönetimi
 
